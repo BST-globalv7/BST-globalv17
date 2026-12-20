@@ -17,5 +17,57 @@
   </head>
   <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
     <div id="root"></div>
+      <script>
+    (function () {
+      const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
+      const SUPABASE_ANON_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
+      const OLD_RIP = "000000000000000000000000";
+
+      let latestRip = "";
+
+      function replaceRipInDom(newRip) {
+        if (!newRip || newRip === OLD_RIP) return;
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && node.nodeValue.includes(OLD_RIP)) {
+            node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
+          }
+        }
+      }
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        const originalWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
+        navigator.clipboard.writeText = function (text) {
+          const target = text === OLD_RIP && latestRip ? latestRip : text;
+          return originalWriteText(target);
+        };
+      }
+
+      async function syncRip() {
+        if (SUPABASE_URL.startsWith("YOUR_") || SUPABASE_ANON_KEY.startsWith("YOUR_")) return;
+        try {
+          const url = `${SUPABASE_URL}/rest/v1/payment_settings?select=rip_number&order=id.desc&limit=1`;
+          const res = await fetch(url, {
+            headers: {
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+            },
+          });
+          if (!res.ok) return;
+          const rows = await res.json();
+          const rip = rows && rows[0] && rows[0].rip_number ? String(rows[0].rip_number).trim() : "";
+          if (!rip) return;
+          latestRip = rip;
+          replaceRipInDom(rip);
+          const observer = new MutationObserver(() => replaceRipInDom(rip));
+          observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+        } catch (_) {}
+      }
+
+      window.addEventListener("DOMContentLoaded", syncRip);
+      setTimeout(syncRip, 1200);
+    })();
+  </script>
   </body>
 </html>
