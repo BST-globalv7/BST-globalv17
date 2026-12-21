@@ -107,10 +107,16 @@
         }
 
         function detectPlanCodeFromButton(btn) {
-          const container = btn.closest("div[class*='rounded'], section, article, li") || document.body;
-          const text = (container.textContent || "").toUpperCase();
-          const match = text.match(/\bVIP\s*([0-9]+)\b/);
-          if (match) return "VIP" + match[1];
+          let el = btn.parentElement;
+          for (let i = 0; i < 5 && el; i++) {
+            const raw = (el.innerText || el.textContent || "").toUpperCase();
+            const match = raw.match(/\bVIP\s*([1-9][0-9]?)\b/);
+            if (match) {
+              const code = "VIP" + match[1];
+              if (code === "VIP1" || code === "VIP2") return code;
+            }
+            el = el.parentElement;
+          }
           return "VIP1";
         }
 
