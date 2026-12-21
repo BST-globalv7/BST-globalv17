@@ -34599,7 +34599,7 @@ function mapActivePackage(row) {
 function mapRouletteHistory(rows) {
 	return rows.map((row) => ({
 		id: row.id,
-		prize: toNumber(row.prize) === 5 ? 5 : 1,
+		prize: toNumber(row.prize),
 		createdAt: row.created_at
 	}));
 }
@@ -34992,56 +34992,73 @@ async function activateVipPackageInSupabase(account, level) {
 		firstProfit: pkg.dailyProfit
 	};
 }
-function formatRouletteDiagnostic(value) {
-	if (typeof value === "string") return value;
-	if (value instanceof Error) return JSON.stringify({ name: value.name, message: value.message });
-	try {
-		return JSON.stringify(value);
-	} catch {
-		return String(value);
-	}
-}
-async function spinRouletteInSupabase(expectedUserId) {
+async function spinRouletteInSupabase(expectedUserId, currentAccount, onAccountUpdated) {
 	const { data: authData, error: authError } = await supabase.auth.getUser();
 	if (authError || !authData?.user) return {
 		ok: false,
-		errorKey: "failed",
-		diagnostic: formatRouletteDiagnostic(authError ?? { message: "No authenticated user session" })
+		errorKey: "failed"
 	};
 	if (expectedUserId && authData.user.id !== expectedUserId) return {
 		ok: false,
-		errorKey: "failed",
-		diagnostic: formatRouletteDiagnostic({ message: "Authenticated user does not match the active account", authUserId: authData.user.id, accountId: expectedUserId })
+		errorKey: "failed"
 	};
 	const { data, error } = await supabase.rpc("spin_roulette");
 	if (error) return {
 		ok: false,
-		errorKey: isRlsOrPermissionError(error) ? "rlsDenied" : "failed",
-		diagnostic: formatRouletteDiagnostic(error)
+		errorKey: isRlsOrPermissionError(error) ? "rlsDenied" : "failed"
 	};
 	const payload = Array.isArray(data) ? data[0] : data;
 	const rpcError = payload?.error;
-	if (payload?.ok !== true && payload?.success !== true || rpcError) return {
+	if (payload?.ok !== true && payload?.success !== true) return {
 		ok: false,
-		errorKey: (typeof rpcError === "string" ? rpcError : rpcError?.code ?? rpcError?.message) === "no_spins" ? "noSpins" : "failed",
-		diagnostic: formatRouletteDiagnostic(payload ?? data)
+		errorKey: (typeof rpcError === "string" ? rpcError : rpcError?.code ?? rpcError?.message) === "no_spins" ? "noSpins" : "failed"
 	};
-	const segmentIndex = Number(payload.segment_index);
-	const prize = Number(payload.prize);
-	if (!Number.isInteger(segmentIndex) || segmentIndex < 0 || segmentIndex >= ROULETTE_SEGMENTS.length || !Number.isFinite(prize)) return {
-		ok: false,
-		errorKey: "failed",
-		diagnostic: formatRouletteDiagnostic(payload)
+	const rawPrize = Number(payload.prize);
+	const prize = Number.isFinite(rawPrize) ? rawPrize : 0;
+	const reportedSegmentIndex = Number(payload.segment_index);
+	const matchingSegmentIndex = ROULETTE_SEGMENTS.findIndex((value) => value === prize);
+	const segmentIndex = Number.isInteger(reportedSegmentIndex) && reportedSegmentIndex >= 0 && reportedSegmentIndex < ROULETTE_SEGMENTS.length ? reportedSegmentIndex : Math.max(0, matchingSegmentIndex);
+	const createdAt = payload.created_at ?? payload.createdAt ?? (/* @__PURE__ */ new Date()).toISOString();
+	const historyItem = {
+		id: String(payload.history_id ?? payload.id ?? `roulette-${Date.now()}`),
+		prize,
+		createdAt
 	};
-	const refreshed = await fetchCurrentAccountFromSupabase(authData.user, true);
-	if (!refreshed.account) return {
-		ok: false,
-		errorKey: "failed",
-		diagnostic: formatRouletteDiagnostic({ message: "Account refresh returned no account", payload })
+	const updatedBalance = Number(payload.new_balance ?? payload.balance);
+	const updatedSpins = Number(payload.roulette_spins ?? payload.spins_left);
+	const updatedPrize = Number(payload.last_roulette_prize ?? payload.prize);
+	const updatedHistory = [historyItem, ...currentAccount.rouletteHistory.filter((item) => item.id !== historyItem.id)].slice(0, 20);
+	const optimisticAccount = {
+		...currentAccount,
+		balance: Number.isFinite(updatedBalance) ? updatedBalance : currentAccount.balance + prize,
+		rouletteSpins: Number.isFinite(updatedSpins) ? updatedSpins : Math.max(0, currentAccount.rouletteSpins - 1),
+		lastRoulettePrize: Number.isFinite(updatedPrize) ? updatedPrize : prize,
+		rouletteHistory: updatedHistory
 	};
+	onAccountUpdated(optimisticAccount);
+	let refreshed;
+	try {
+		refreshed = await fetchCurrentAccountFromSupabase(authData.user);
+	} catch (error) {
+		console.error("Roulette succeeded, but refreshing the account failed.", error);
+	}
+	let updatedAccount = optimisticAccount;
+	if (refreshed?.account) {
+		const refreshedHistory = refreshed.account.rouletteHistory;
+		const previousHistoryTime = currentAccount.rouletteHistory[0] ? new Date(currentAccount.rouletteHistory[0].createdAt).getTime() : 0;
+		const refreshedHistoryTime = refreshedHistory[0] ? new Date(refreshedHistory[0].createdAt).getTime() : 0;
+		updatedAccount = {
+			...refreshed.account,
+			balance: Number.isFinite(updatedBalance) ? updatedBalance : refreshed.account.balance,
+			rouletteSpins: Number.isFinite(updatedSpins) ? updatedSpins : refreshed.account.rouletteSpins,
+			lastRoulettePrize: Number.isFinite(updatedPrize) ? updatedPrize : refreshed.account.lastRoulettePrize,
+			rouletteHistory: refreshedHistoryTime > previousHistoryTime ? refreshedHistory : updatedHistory
+		};
+		onAccountUpdated(updatedAccount);
+	}
 	return {
 		ok: true,
-		account: refreshed.account,
+		account: updatedAccount,
 		segmentIndex,
 		prize
 	};
@@ -37768,16 +37785,16 @@ function RouletteView({ lang, account, onAccountUpdated, onBack }) {
 		setSpinning(true);
 		let result;
 		try {
-			result = await spinRouletteInSupabase(account.id);
-		} catch (error) {
+			result = await spinRouletteInSupabase(account.id, account, onAccountUpdated);
+		} catch {
 			setSpinning(false);
-			setErrorMsg(`${lang === "ar" ? "تعذر تنفيذ السحبة حالياً. يرجى المحاولة مرة أخرى." : "Unable to spin right now. Please try again."} ${formatRouletteDiagnostic(error)}`);
+			setErrorMsg(lang === "ar" ? "تعذر تنفيذ السحبة حالياً. يرجى المحاولة مرة أخرى." : "Unable to spin right now. Please try again.");
 			return;
 		}
 		if (!result.ok) {
 			setSpinning(false);
 			const message = result.errorKey === "rlsDenied" ? lang === "ar" ? "سحب عجلة الروليت محمي بسياسات أمان قاعدة البيانات ويتم عبر الخادم (Edge Function)." : "Roulette spins are protected by database security policies and must be processed server-side (Edge Function)." : result.errorKey === "noSpins" ? c.noSpinsBtn : lang === "ar" ? "تعذر تنفيذ السحبة حالياً. يرجى المحاولة مرة أخرى." : "Unable to spin right now. Please try again.";
-			setErrorMsg(result.diagnostic ? `${message} ${result.diagnostic}` : message);
+			setErrorMsg(message);
 			return;
 		}
 		const deltaToTarget = ((360 - (result.segmentIndex * SLICE_DEG + SLICE_DEG / 2)) % 360 - (currentRotRef.current % 360 + 360) % 360 + 360) % 360;
@@ -37785,7 +37802,6 @@ function RouletteView({ lang, account, onAccountUpdated, onBack }) {
 		currentRotRef.current = nextRotation;
 		setRotation(nextRotation);
 		window.setTimeout(() => {
-			onAccountUpdated(result.account);
 			setWinPrize(result.prize);
 			setSpinning(false);
 		}, 4300);
