@@ -109,6 +109,7 @@
             if (typeof refreshAccountState === "function") {
               await refreshAccountState(newBal, activePlan);
             }
+            updateVipLevelDisplay(activePlan);
             if (typeof showVipBanner === "function") {
               showVipBanner(
                 `تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
@@ -126,6 +127,49 @@
             }
           }
         };
+
+        function detectCurrentVipLevel(overridePlan) {
+          if (overridePlan && String(overridePlan).trim()) {
+            const raw = String(overridePlan).trim().toUpperCase();
+            if (raw.includes("VIP") || raw.includes("0") || raw.includes("1") || raw.includes("2")) {
+              return {
+                label: raw.startsWith("VIP") ? raw : `VIP ${raw}`,
+                note: raw.includes("0") ? "للمستخدمين غير المودعين" : "باقة مفعّلة",
+              };
+            }
+          }
+
+          if (typeof window.currentVipPlan === "string" && window.currentVipPlan.trim()) {
+            return { label: window.currentVipPlan.trim(), note: "باقة مفعّلة" };
+          }
+
+          const card = document.getElementById("bst-stats-card");
+          const bodyText = (document.body ? document.body.innerText : "") || "";
+          const cleanedBody = card ? bodyText.replace(card.innerText || "", "") : bodyText;
+
+          const activeMatch = cleanedBody.match(/(?:الباقة الحالية|المستوى الحالي|مفعل|نشط)\s*[:\-]?\s*(VIP\s*\d+)/i);
+          if (activeMatch && activeMatch[1]) {
+            const lvl = activeMatch[1].replace(/\s+/g, " ").toUpperCase();
+            return {
+              label: lvl,
+              note: lvl.endsWith("0") ? "للمستخدمين غير المودعين" : "باقة مفعّلة",
+            };
+          }
+
+          return {
+            label: "VIP 0",
+            note: "للمستخدمين غير المودعين",
+          };
+        }
+
+        function updateVipLevelDisplay(overridePlan) {
+          const levelEl = document.getElementById("bst-vip-level");
+          const noteEl = document.getElementById("bst-vip-note");
+          if (!levelEl || !noteEl) return;
+          const info = detectCurrentVipLevel(overridePlan);
+          levelEl.textContent = info.label;
+          noteEl.textContent = info.note;
+        }
 
         function startResetCountdown() {
           const el = document.getElementById("bst-reset-timer");
@@ -147,7 +191,11 @@
         }
 
         function ensureStatsCard() {
-          if (document.getElementById("bst-stats-card") || !document.body) return;
+          if (!document.body) return;
+          if (document.getElementById("bst-stats-card")) {
+            updateVipLevelDisplay();
+            return;
+          }
 
           const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const vip1El = headings.find((el) => {
@@ -165,6 +213,13 @@
             "background:#141311;border:1px solid rgba(212,175,55,0.22);border-radius:18px;padding:14px;margin:12px 0;color:#F5F1E6;";
 
           card.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c1a16;border:1px solid rgba(212,175,55,0.25);border-radius:12px;padding:12px;margin-bottom:10px;">
+              <div>
+                <div style="font-size:12px;color:#b8b09c;">المستوى الحالي</div>
+                <div id="bst-vip-level" style="font-size:18px;font-weight:700;color:#e6c45d;margin-top:2px;">VIP 0</div>
+              </div>
+              <div id="bst-vip-note" style="font-size:12px;color:#d6d0c2;text-align:left;">للمستخدمين غير المودعين</div>
+            </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
               <div style="background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">أرباح اليوم</div>
@@ -190,6 +245,7 @@
           `;
 
           vip1Card.parentElement.insertBefore(card, vip1Card);
+          updateVipLevelDisplay();
           startResetCountdown();
         }
 
