@@ -34642,33 +34642,48 @@ function buildFallbackAccountFromUser(user, activePackage, rouletteHistory) {
 		createdAt: user.created_at ?? (/* @__PURE__ */ new Date()).toISOString()
 	};
 }
-async function fetchCurrentAccountFromSupabase(userOverride) {
+async function fetchCurrentAccountFromSupabase(userOverride, throwOnError = false) {
 	let user = userOverride ?? null;
 	if (!user) {
 		const { data, error } = await supabase.auth.getUser();
-		if (error || !data.user) return {
-			account: null,
-			profileMissing: false
-		};
+		if (error) {
+			if (throwOnError) throw error;
+			return {
+				account: null,
+				profileMissing: false
+			};
+		}
+		if (!data.user) {
+			if (throwOnError) throw new Error("No authenticated user session");
+			return {
+				account: null,
+				profileMissing: false
+			};
+		}
 		user = data.user;
 	}
 	const [profileRes, pkgRes, rouletteRes] = await Promise.all([
-		supabase.from("profiles").select("id, identifier, auth_method, invite_code, referred_by_code, balance, total_deposited, total_commission, vip_level, roulette_spins, last_friday_grant_key, last_roulette_prize, created_at").eq("id", user.id).maybeSingle(),
-		supabase.from("active_packages").select("id, user_id, level, code, price, daily_profit, daily_rate_percent, duration_days, days_claimed, total_earned, started_at, expires_at, last_claimed_at, last_credited_date_key, status").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-		supabase.from("roulette_history").select("id, prize, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20)
+		supabase.from("profiles").select("id, identifier, auth_method, invite_code, referred_by_code, balance, total_deposited, total_commission, vip_level, roulette_spins, last_friday_grant_key, last_roulette_prize, created_at").eq("id", user.id).maybeSingle().setHeader("Cache-Control", "no-cache"),
+		supabase.from("active_packages").select("id, user_id, level, code, price, daily_profit, daily_rate_percent, duration_days, days_claimed, total_earned, started_at, expires_at, last_claimed_at, last_credited_date_key, status").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle().setHeader("Cache-Control", "no-cache"),
+		supabase.from("roulette_history").select("id, prize, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20).setHeader("Cache-Control", "no-cache")
 	]);
+	if (throwOnError) {
+		const queryError = profileRes.error ?? pkgRes.error ?? rouletteRes.error;
+		if (queryError) throw queryError;
+	}
 	const activePackage = mapActivePackage(pkgRes.data ?? null);
 	const rouletteHistory = mapRouletteHistory(rouletteRes.data ?? []);
 	const profileRow = profileRes.data;
 	if (!profileRow) {
 		const fallback = buildFallbackAccountFromUser(user, activePackage, rouletteHistory);
-		const { data: inserted } = await supabase.from("profiles").insert({
+		const { data: inserted, error: insertError } = await supabase.from("profiles").insert({
 			id: user.id,
 			identifier: fallback.identifier,
 			auth_method: fallback.method,
 			invite_code: fallback.inviteCode,
 			referred_by_code: fallback.referredByCode
 		}).select("id, identifier, auth_method, invite_code, referred_by_code, balance, total_deposited, total_commission, vip_level, roulette_spins, last_friday_grant_key, last_roulette_prize, created_at").maybeSingle();
+		if (insertError && throwOnError) throw insertError;
 		if (inserted) {
 			const row = inserted;
 			return {
@@ -34693,6 +34708,7 @@ async function fetchCurrentAccountFromSupabase(userOverride) {
 				}
 			};
 		}
+		if (throwOnError) throw new Error("Profile refresh returned no row");
 		return {
 			account: fallback,
 			profileMissing: true
@@ -34976,26 +34992,52 @@ async function activateVipPackageInSupabase(account, level) {
 		firstProfit: pkg.dailyProfit
 	};
 }
-async function spinRouletteInSupabase() {
+function formatRouletteDiagnostic(value) {
+	if (typeof value === "string") return value;
+	if (value instanceof Error) return JSON.stringify({ name: value.name, message: value.message });
+	try {
+		return JSON.stringify(value);
+	} catch {
+		return String(value);
+	}
+}
+async function spinRouletteInSupabase(expectedUserId) {
+	const { data: authData, error: authError } = await supabase.auth.getUser();
+	if (authError || !authData?.user) return {
+		ok: false,
+		errorKey: "failed",
+		diagnostic: formatRouletteDiagnostic(authError ?? { message: "No authenticated user session" })
+	};
+	if (expectedUserId && authData.user.id !== expectedUserId) return {
+		ok: false,
+		errorKey: "failed",
+		diagnostic: formatRouletteDiagnostic({ message: "Authenticated user does not match the active account", authUserId: authData.user.id, accountId: expectedUserId })
+	};
 	const { data, error } = await supabase.rpc("spin_roulette");
 	if (error) return {
 		ok: false,
-		errorKey: isRlsOrPermissionError(error) ? "rlsDenied" : "failed"
+		errorKey: isRlsOrPermissionError(error) ? "rlsDenied" : "failed",
+		diagnostic: formatRouletteDiagnostic(error)
 	};
-	if (!data?.ok) return {
+	const payload = Array.isArray(data) ? data[0] : data;
+	const rpcError = payload?.error;
+	if (payload?.ok !== true && payload?.success !== true || rpcError) return {
 		ok: false,
-		errorKey: data?.error === "no_spins" ? "noSpins" : "failed"
+		errorKey: (typeof rpcError === "string" ? rpcError : rpcError?.code ?? rpcError?.message) === "no_spins" ? "noSpins" : "failed",
+		diagnostic: formatRouletteDiagnostic(payload ?? data)
 	};
-	const segmentIndex = Number(data.segment_index);
-	const prize = Number(data.prize);
+	const segmentIndex = Number(payload.segment_index);
+	const prize = Number(payload.prize);
 	if (!Number.isInteger(segmentIndex) || segmentIndex < 0 || segmentIndex >= ROULETTE_SEGMENTS.length || !Number.isFinite(prize)) return {
 		ok: false,
-		errorKey: "failed"
+		errorKey: "failed",
+		diagnostic: formatRouletteDiagnostic(payload)
 	};
-	const refreshed = await fetchCurrentAccountFromSupabase();
+	const refreshed = await fetchCurrentAccountFromSupabase(authData.user, true);
 	if (!refreshed.account) return {
 		ok: false,
-		errorKey: "failed"
+		errorKey: "failed",
+		diagnostic: formatRouletteDiagnostic({ message: "Account refresh returned no account", payload })
 	};
 	return {
 		ok: true,
@@ -37724,12 +37766,18 @@ function RouletteView({ lang, account, onAccountUpdated, onBack }) {
 		setWinPrize(null);
 		setErrorMsg(null);
 		setSpinning(true);
-		const result = await spinRouletteInSupabase();
+		let result;
+		try {
+			result = await spinRouletteInSupabase(account.id);
+		} catch (error) {
+			setSpinning(false);
+			setErrorMsg(`${lang === "ar" ? "تعذر تنفيذ السحبة حالياً. يرجى المحاولة مرة أخرى." : "Unable to spin right now. Please try again."} ${formatRouletteDiagnostic(error)}`);
+			return;
+		}
 		if (!result.ok) {
 			setSpinning(false);
-			if (result.errorKey === "rlsDenied") setErrorMsg(lang === "ar" ? "سحب عجلة الروليت محمي بسياسات أمان قاعدة البيانات ويتم عبر الخادم (Edge Function)." : "Roulette spins are protected by database security policies and must be processed server-side (Edge Function).");
-			else if (result.errorKey === "noSpins") setErrorMsg(c.noSpinsBtn);
-			else setErrorMsg(lang === "ar" ? "تعذر تنفيذ السحبة حالياً. يرجى المحاولة مرة أخرى." : "Unable to spin right now. Please try again.");
+			const message = result.errorKey === "rlsDenied" ? lang === "ar" ? "سحب عجلة الروليت محمي بسياسات أمان قاعدة البيانات ويتم عبر الخادم (Edge Function)." : "Roulette spins are protected by database security policies and must be processed server-side (Edge Function)." : result.errorKey === "noSpins" ? c.noSpinsBtn : lang === "ar" ? "تعذر تنفيذ السحبة حالياً. يرجى المحاولة مرة أخرى." : "Unable to spin right now. Please try again.";
+			setErrorMsg(result.diagnostic ? `${message} ${result.diagnostic}` : message);
 			return;
 		}
 		const deltaToTarget = ((360 - (result.segmentIndex * SLICE_DEG + SLICE_DEG / 2)) % 360 - (currentRotRef.current % 360 + 360) % 360 + 360) % 360;
