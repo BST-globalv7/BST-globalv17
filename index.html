@@ -1,4 +1,78 @@
-        async function handleBuyVip(btn) {
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BST global</title>
+    <meta name="description" content="منصة BST global آمنة وخاصة للعمليات وإدارة الحسابات وتسهيل الدخول والرفع للعمل اليومي والرقمي." />
+    <meta property="og:title" content="BST global" />
+    <meta property="og:description" content="منصة BST global للعمل الآمن والخاصة لإدارة الحسابات وتسهيل الدخول والرفع." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
+    <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261221-6segments"></script>
+    <link rel="stylesheet" crossorigin href="./index-Cu22Gafu.css" />
+  </head>
+  <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
+    <div id="root"></div>
+    <script>
+      (function () {
+        const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
+        const OLD_RIP = "92929929292929292828";
+
+        let latestRip = "";
+        let ripObserverStarted = false;
+        let safeObserverStarted = false;
+
+        function replaceRipInDom(newRip) {
+          if (!newRip || newRip === OLD_RIP || !document.body) return;
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = walker.nextNode())) {
+            if (node.nodeValue && node.nodeValue.includes(OLD_RIP)) {
+              node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
+            }
+          }
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          const originalWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
+          navigator.clipboard.writeText = function (text) {
+            const target = text === OLD_RIP && latestRip ? latestRip : text;
+            return originalWriteText(target);
+          };
+        }
+
+        async function syncRip() {
+          if (!SUPABASE_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.startsWith("YOUR_") || SUPABASE_ANON_KEY.startsWith("YOUR_")) {
+            return;
+          }
+          try {
+            const url = `${SUPABASE_URL}/rest/v1/payment_settings?select=rip_number&order=id.desc&limit=1`;
+            const res = await fetch(url, {
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+              },
+            });
+            if (!res.ok) return;
+            const rows = await res.json();
+            const rip = rows && rows[0] && rows[0].rip_number ? String(rows[0].rip_number).trim() : "";
+            if (!rip) return;
+            latestRip = rip;
+            replaceRipInDom(rip);
+            if (!ripObserverStarted && document.body) {
+              ripObserverStarted = true;
+              const ripObserver = new MutationObserver(() => replaceRipInDom(latestRip));
+              ripObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+            }
+          } catch (_) {}
+        }
+
+        window.buyVipPackage = async function buyVipPackage(btn) {
           const session = typeof findAuthSession === "function" ? findAuthSession() : null;
           const token = session && session.token;
           if (!token) {
@@ -8,13 +82,12 @@
             return;
           }
 
-          const planCode =
-            typeof detectPlanCodeFromButton === "function"
-              ? detectPlanCodeFromButton(btn)
-              : null;
-          const oldText = btn.textContent;
-          btn.disabled = true;
-          btn.textContent = "جاري التفعيل...";
+          const planCode = typeof detectPlanCodeFromButton === "function" ? detectPlanCodeFromButton(btn) : null;
+          const oldText = btn ? btn.textContent : "";
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = "جاري التفعيل...";
+          }
 
           try {
             const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/buy_vip_package`, {
@@ -26,17 +99,13 @@
               },
               body: JSON.stringify({ p_plan_code: planCode }),
             });
-
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               throw new Error(data.message || data.msg || ("HTTP " + res.status));
             }
-
-            const baseBal = typeof currentBalance !== "undefined" ? currentBalance : 0;
-            const newBal =
-              data && data.new_balance !== undefined ? Number(data.new_balance) : baseBal;
+            const baseBalance = typeof currentBalance !== "undefined" ? currentBalance : 0;
+            const newBal = data && data.new_balance !== undefined ? Number(data.new_balance) : baseBalance;
             const activePlan = (data && data.plan_code) || planCode;
-
             if (typeof refreshAccountState === "function") {
               await refreshAccountState(newBal, activePlan);
             }
@@ -51,40 +120,32 @@
               showVipBanner("تعذر التفعيل: " + (err && err.message ? err.message : "خطأ غير معروف"), true);
             }
           } finally {
-            btn.disabled = false;
-            btn.textContent = oldText;
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = oldText;
+            }
           }
-        }
+        };
 
         function startSafeObserver() {
-          if (typeof observerStarted !== "undefined" && observerStarted) return;
-          if (!document.body) return;
-          window.observerStarted = true;
-
+          if (safeObserverStarted || !document.body) return;
+          safeObserverStarted = true;
           const observer = new MutationObserver(() => {
-            if (typeof latestRip !== "undefined" && latestRip && typeof replaceRipInDom === "function") {
-              replaceRipInDom(latestRip);
-            }
-            if (typeof hideEdgeWarning === "function") {
-              hideEdgeWarning();
-            }
+            if (latestRip) replaceRipInDom(latestRip);
+            if (typeof hideEdgeWarning === "function") hideEdgeWarning();
           });
           observer.observe(document.body, { childList: true, subtree: true });
         }
 
-        window.addEventListener("DOMContentLoaded", () => {
+        function runInit() {
           startSafeObserver();
-          if (typeof syncRip === "function") syncRip();
+          syncRip();
           if (typeof hideEdgeWarning === "function") hideEdgeWarning();
           if (typeof refreshAccountState === "function") refreshAccountState();
-        });
+        }
 
-        setTimeout(() => {
-          startSafeObserver();
-          if (typeof syncRip === "function") syncRip();
-          if (typeof refreshAccountState === "function") refreshAccountState();
-        }, 1200);
-
+        window.addEventListener("DOMContentLoaded", runInit);
+        setTimeout(runInit, 1200);
         setInterval(() => {
           if (typeof hideEdgeWarning === "function") hideEdgeWarning();
         }, 2000);
