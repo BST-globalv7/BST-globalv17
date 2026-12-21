@@ -25,17 +25,18 @@
         const OLD_RIP = "92929929292929292828";
 
         const PLAN_SPECS = {
-          VIP0: { label: "VIP0", days: 0, dailyRate: "0%", dailyProfit: "0.00", total30: "0.00", statusText: "بدون باقة" },
-          VIP1: { label: "VIP1", days: 30, dailyRate: "10%", dailyProfit: "10.00", total30: "300.00", statusText: "نشطة" },
-          VIP2: { label: "VIP2", days: 30, dailyRate: "10%", dailyProfit: "25.00", total30: "750.00", statusText: "نشطة" }
+          VIP0: { label: "VIP0", days: 0, dailyProfit: "0.00", total30: "0.00", statusText: "بدون باقة" },
+          VIP1: { label: "VIP1", days: 30, dailyProfit: "10.00", total30: "300.00", statusText: "نشطة" },
+          VIP2: { label: "VIP2", days: 30, dailyProfit: "25.00", total30: "750.00", statusText: "نشطة" }
         };
 
         let latestRip = "";
         let currentBalance = null;
         let currentPlan = "VIP0";
+        let observerStarted = false;
 
         function replaceRipInDom(newRip) {
-          if (!newRip || newRip === OLD_RIP) return;
+          if (!newRip || newRip === OLD_RIP || !document.body) return;
           const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           let node;
           while ((node = walker.nextNode())) {
@@ -96,51 +97,29 @@
         }
 
         function ensureTopPlanCard() {
+          if (!document.body) return;
           let card = document.getElementById("bst-active-vip-card");
           if (!card) {
             card = document.createElement("div");
             card.id = "bst-active-vip-card";
             card.style.cssText =
-              "margin:12px;padding:14px;border-radius:14px;background:#141821;border:1px solid #d4af37;color:#f5f1e6;font-size:13px;";
-            const root = document.getElementById("root");
-            if (root && root.firstElementChild) {
-              root.firstElementChild.insertAdjacentElement("afterend", card);
-            } else {
-              document.body.prepend(card);
-            }
+              "position:fixed;top:58px;left:12px;right:12px;z-index:9990;padding:10px 12px;border-radius:12px;background:#141821;border:1px solid #d4af37;color:#f5f1e6;font-size:12px;box-shadow:0 6px 20px rgba(0,0,0,.45);";
+            document.body.appendChild(card);
           }
           const spec = PLAN_SPECS[currentPlan] || PLAN_SPECS.VIP0;
-          const balText = currentBalance !== null ? Number(currentBalance).toFixed(2) : "--";
-          card.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <strong style="font-size:16px;color:#f7c948;">${spec.label}</strong>
-              <span style="padding:3px 10px;border-radius:999px;background:rgba(247,201,72,.16);color:#f7c948;font-weight:700;">${spec.statusText}</span>
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
-              <div style="background:#0d1017;padding:8px 10px;border-radius:10px;">الرصيد الحالي: <strong>${balText}</strong></div>
-              <div style="background:#0d1017;padding:8px 10px;border-radius:10px;">المدة: <strong>${spec.days} يوم</strong></div>
-              <div style="background:#0d1017;padding:8px 10px;border-radius:10px;">الربح اليومي: <strong>${spec.dailyProfit}</strong></div>
-              <div style="background:#0d1017;padding:8px 10px;border-radius:10px;">إجمالي 30 يوم: <strong>${spec.total30}</strong></div>
-            </div>
-          `;
-        }
-
-        function syncBalanceDom(balance) {
-          if (balance === null || balance === undefined) return;
-          const formatted = Number(balance).toFixed(2);
-          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-          let node;
-          while ((node = walker.nextNode())) {
-            const parentText = (node.parentElement && node.parentElement.textContent) || "";
-            if (parentText.includes("الرصيد المتاح") && /^\s*\d+(\.\d+)?\s*$/.test(node.nodeValue || "")) {
-              node.nodeValue = formatted;
-            }
-          }
+          const balText = currentBalance !== null && !Number.isNaN(currentBalance) ? Number(currentBalance).toFixed(2) : "--";
+          card.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+              '<div><strong style="color:#f7c948;font-size:14px;">' + spec.label + '</strong> — <span>' + spec.statusText + '</span></div>' +
+              '<div>الرصيد: <strong style="color:#f7c948;">' + balText + '</strong></div>' +
+            '</div>';
         }
 
         async function refreshAccountState(overrideBalance, overridePlan) {
           const { token, userId: storedId } = findAuthSession();
-          if (overrideBalance !== undefined) currentBalance = Number(overrideBalance);
+          if (overrideBalance !== undefined && overrideBalance !== null && !Number.isNaN(Number(overrideBalance))) {
+            currentBalance = Number(overrideBalance);
+          }
           if (overridePlan) currentPlan = String(overridePlan).toUpperCase();
 
           if (token) {
@@ -174,12 +153,13 @@
             } catch (_) {}
           }
           ensureTopPlanCard();
-          syncBalanceDom(currentBalance);
         }
 
         function hideEdgeWarning() {
+          if (!document.body) return;
           const all = document.querySelectorAll("div, p, span");
           all.forEach((el) => {
+            if (el.id === "bst-active-vip-card" || el.id === "bst-vip-rpc-banner") return;
             if (el.children.length === 0) {
               const txt = (el.textContent || "").trim();
               if (txt.includes("Edge Function") || txt.includes("تفعيل الباقات محمي بسياسات أمان")) {
@@ -205,6 +185,7 @@
         }
 
         function showVipBanner(message, isError) {
+          if (!document.body) return;
           let banner = document.getElementById("bst-vip-rpc-banner");
           if (!banner) {
             banner = document.createElement("div");
@@ -272,23 +253,28 @@
           true
         );
 
-        const observer = new MutationObserver(() => {
-          if (latestRip) replaceRipInDom(latestRip);
-          hideEdgeWarning();
-          ensureTopPlanCard();
-          syncBalanceDom(currentBalance);
-        });
+        function startSafeObserver() {
+          if (observerStarted || !document.body) return;
+          observerStarted = true;
+          const observer = new MutationObserver(() => {
+            if (latestRip) replaceRipInDom(latestRip);
+            hideEdgeWarning();
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+        }
 
         window.addEventListener("DOMContentLoaded", () => {
+          startSafeObserver();
           syncRip();
           hideEdgeWarning();
           refreshAccountState();
-          if (document.body) {
-            observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-          }
         });
-        setTimeout(() => { syncRip(); refreshAccountState(); }, 1200);
-        setInterval(hideEdgeWarning, 1500);
+        setTimeout(() => {
+          startSafeObserver();
+          syncRip();
+          refreshAccountState();
+        }, 1200);
+        setInterval(hideEdgeWarning, 2000);
       })();
     </script>
   </body>
