@@ -24,14 +24,18 @@
         const OLD_RIP = "92929929292929292828";
         const STORAGE_KEY = "bst_active_vip_stats_v1";
 
+        // غيّر اسم الجدول هنا إذا كان مختلفاً في Supabase (مثلاً: vip_subscriptions أو subscriptions)
+        const SUBSCRIPTIONS_TABLES = ["vip_subscriptions", "user_vip_subscriptions", "subscriptions"];
+
         const VIP_CATALOG = {
-          VIP1: { label: "VIP 1", price: 100, dailyRate: 0.1, dailyProfit: 10, days: 30, total30: 300 },
-          VIP2: { label: "VIP 2", price: 250, dailyRate: 0.1, dailyProfit: 25, days: 30, total30: 750 },
+          VIP1: { label: "VIP 1", price: 100, dailyProfit: 10, days: 30, total30: 300 },
+          VIP2: { label: "VIP 2", price: 250, dailyProfit: 25, days: 30, total30: 750 },
         };
 
         let latestRip = "";
         let ripObserverStarted = false;
         let countdownStarted = false;
+        let dbSyncInFlight = false;
 
         function replaceRipInDom(newRip) {
           if (!newRip || newRip === OLD_RIP || !document.body) return;
@@ -76,6 +80,23 @@
               ripObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
             }
           } catch (_) {}
+        }
+
+        function extractAuthInfo() {
+          try {
+            for (let i = 0; i < localStorage.length; i++) {
+              const key = localStorage.key(i);
+              if (!key) continue;
+              const val = localStorage.getItem(key);
+              if (!val || !val.includes("access_token")) continue;
+              const parsed = JSON.parse(val);
+              const session = parsed && (parsed.currentSession || parsed.session || parsed);
+              const token = session && session.access_token;
+              const userId = session && session.user && session.user.id;
+              if (token && userId) return { token, userId };
+            }
+          } catch (_) {}
+          return null;
         }
 
         function loadSavedVipState() {
@@ -137,7 +158,7 @@
           const price = Number(state.price ?? catalog.price ?? 0);
           const dailyProfit = Number(state.dailyProfit ?? catalog.dailyProfit ?? 0);
           const days = Number(state.days ?? catalog.days ?? 30);
-          const totalRevenue = Number(state.totalRevenue ?? state.total30 ?? catalog.total30 ?? dailyProfit * days);
+          const totalRevenue = Number(state.totalRevenue ?? catalog.total30 ?? dailyProfit * days);
           const todayProfit = Number(state.todayProfit ?? dailyProfit);
 
           levelEl.textContent = label;
@@ -177,12 +198,51 @@
               serverData && serverData.total_revenue !== undefined
                 ? Number(serverData.total_revenue)
                 : catalog.total30,
-            purchasedAt: Date.now(),
+            updatedAt: Date.now(),
           };
 
           window.currentVipPlan = state.label;
           saveVipState(state);
           renderStatsValues(state);
+        }
+
+        async function syncVipFromDatabase() {
+          if (dbSyncInFlight) return;
+          const auth = extractAuthInfo();
+          if (!auth) return;
+
+          dbSyncInFlight = true;
+          try {
+            for (const table of SUBSCRIPTIONS_TABLES) {
+              const url =
+                `${SUPABASE_URL}/rest/v1/${table}` +
+                `?select=*&user_id=eq.${encodeURIComponent(auth.userId)}&status=eq.active&order=created_at.desc&limit=1`;
+              const res = await fetch(url, {
+                headers: {
+                  apikey: SUPABASE_ANON_KEY,
+                  Authorization: `Bearer ${auth.token}`,
+                },
+              });
+              if (!res.ok) continue;
+              const rows = await res.json();
+              if (Array.isArray(rows) && rows.length > 0) {
+                const row = rows[0];
+                const rawPlan = row.plan_code || row.vip_level || row.package_code || row.plan || "VIP1";
+                applyPurchasedPlan(rawPlan, {
+                  plan_label: row.plan_label,
+                  price: row.price ?? row.amount,
+                  daily_profit: row.daily_profit,
+                  days: row.days ?? row.duration_days,
+                  today_profit: row.today_profit ?? row.daily_profit,
+                  total_revenue: row.total_revenue ?? row.total_profit,
+                });
+                return;
+              }
+            }
+          } catch (_) {
+          } finally {
+            dbSyncInFlight = false;
+          }
         }
 
         window.buyVipPackage = async function buyVipPackage(btn) {
@@ -226,6 +286,7 @@
               await refreshAccountState(newBal, activePlan);
             }
             applyPurchasedPlan(activePlan, data);
+            setTimeout(syncVipFromDatabase, 800);
             if (typeof showVipBanner === "function") {
               showVipBanner(
                 `تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
@@ -323,10 +384,12 @@
           vip1Card.parentElement.insertBefore(card, vip1Card);
           renderStatsValues();
           startResetCountdown();
+          syncVipFromDatabase();
         }
 
         function runInit() {
           syncRip();
+          syncVipFromDatabase();
           if (typeof hideEdgeWarning === "function") hideEdgeWarning();
           if (typeof refreshAccountState === "function") refreshAccountState();
         }
@@ -336,7 +399,10 @@
           if (target && /تفعيل الباقة/i.test(target.textContent || "")) {
             const plan = detectPlanFromElement(target);
             if (plan && VIP_CATALOG[plan]) {
-              setTimeout(() => applyPurchasedPlan(plan), 600);
+              setTimeout(() => {
+                applyPurchasedPlan(plan);
+                syncVipFromDatabase();
+              }, 800);
             }
           }
           setTimeout(mountStatsOnce, 250);
