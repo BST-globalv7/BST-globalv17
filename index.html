@@ -25,7 +25,7 @@
 
         let latestRip = "";
         let ripObserverStarted = false;
-        let safeObserverStarted = false;
+        let statsTimerStarted = false;
 
         function replaceRipInDom(newRip) {
           if (!newRip || newRip === OLD_RIP || !document.body) return;
@@ -128,55 +128,32 @@
           }
         };
 
-        function detectCurrentVipLevel(overridePlan) {
-          if (overridePlan && String(overridePlan).trim()) {
-            const raw = String(overridePlan).trim().toUpperCase();
-            if (raw.includes("VIP") || raw.includes("0") || raw.includes("1") || raw.includes("2")) {
-              return {
-                label: raw.startsWith("VIP") ? raw : `VIP ${raw}`,
-                note: raw.includes("0") ? "للمستخدمين غير المودعين" : "باقة مفعّلة",
-              };
-            }
-          }
-
-          if (typeof window.currentVipPlan === "string" && window.currentVipPlan.trim()) {
-            return { label: window.currentVipPlan.trim(), note: "باقة مفعّلة" };
-          }
-
-          const card = document.getElementById("bst-stats-card");
-          const bodyText = (document.body ? document.body.innerText : "") || "";
-          const cleanedBody = card ? bodyText.replace(card.innerText || "", "") : bodyText;
-
-          const activeMatch = cleanedBody.match(/(?:الباقة الحالية|المستوى الحالي|مفعل|نشط)\s*[:\-]?\s*(VIP\s*\d+)/i);
-          if (activeMatch && activeMatch[1]) {
-            const lvl = activeMatch[1].replace(/\s+/g, " ").toUpperCase();
-            return {
-              label: lvl,
-              note: lvl.endsWith("0") ? "للمستخدمين غير المودعين" : "باقة مفعّلة",
-            };
-          }
-
-          return {
-            label: "VIP 0",
-            note: "للمستخدمين غير المودعين",
-          };
-        }
-
         function updateVipLevelDisplay(overridePlan) {
           const levelEl = document.getElementById("bst-vip-level");
           const noteEl = document.getElementById("bst-vip-note");
           if (!levelEl || !noteEl) return;
-          const info = detectCurrentVipLevel(overridePlan);
-          levelEl.textContent = info.label;
-          noteEl.textContent = info.note;
+
+          const raw = overridePlan || window.currentVipPlan || "";
+          if (raw && String(raw).trim()) {
+            const lvl = String(raw).trim().toUpperCase();
+            levelEl.textContent = lvl.startsWith("VIP") ? lvl : `VIP ${lvl}`;
+            noteEl.textContent = lvl.includes("0") ? "للمستخدمين غير المودعين" : "باقة مفعّلة";
+            return;
+          }
+
+          levelEl.textContent = "VIP 0";
+          noteEl.textContent = "للمستخدمين غير المودعين";
         }
 
         function startResetCountdown() {
+          if (statsTimerStarted) return;
           const el = document.getElementById("bst-reset-timer");
-          if (!el || el.dataset.timerStarted) return;
-          el.dataset.timerStarted = "1";
+          if (!el) return;
+          statsTimerStarted = true;
 
           const tick = () => {
+            const target = document.getElementById("bst-reset-timer");
+            if (!target) return;
             const now = new Date();
             const nextReset = new Date(now);
             nextReset.setHours(24, 0, 0, 0);
@@ -184,18 +161,14 @@
             const h = String(Math.floor(diff / 3600000)).padStart(2, "0");
             const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
             const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
-            el.textContent = `${h}:${m}:${s}`;
+            target.textContent = `${h}:${m}:${s}`;
           };
           tick();
           setInterval(tick, 1000);
         }
 
         function ensureStatsCard() {
-          if (!document.body) return;
-          if (document.getElementById("bst-stats-card")) {
-            updateVipLevelDisplay();
-            return;
-          }
+          if (!document.body || document.getElementById("bst-stats-card")) return;
 
           const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const vip1El = headings.find((el) => {
@@ -210,7 +183,7 @@
           const card = document.createElement("div");
           card.id = "bst-stats-card";
           card.style.cssText =
-            "background:#141311;border:1px solid rgba(212,175,55,0.22);border-radius:18px;padding:14px;margin:12px 0;color:#F5F1E6;";
+            "background:#141311;border:1px solid rgba(212,175,55,0.22);border-radius:18px;padding:14px;margin:12px 0;color:#F5F1E6;pointer-events:none;";
 
           card.innerHTML = `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c1a16;border:1px solid rgba(212,175,55,0.25);border-radius:12px;padding:12px;margin-bottom:10px;">
@@ -249,19 +222,7 @@
           startResetCountdown();
         }
 
-        function startSafeObserver() {
-          if (safeObserverStarted || !document.body) return;
-          safeObserverStarted = true;
-          const observer = new MutationObserver(() => {
-            if (latestRip) replaceRipInDom(latestRip);
-            ensureStatsCard();
-            if (typeof hideEdgeWarning === "function") hideEdgeWarning();
-          });
-          observer.observe(document.body, { childList: true, subtree: true });
-        }
-
         function runInit() {
-          startSafeObserver();
           syncRip();
           ensureStatsCard();
           if (typeof hideEdgeWarning === "function") hideEdgeWarning();
@@ -269,11 +230,8 @@
         }
 
         window.addEventListener("DOMContentLoaded", runInit);
-        setTimeout(runInit, 1200);
-        setInterval(() => {
-          ensureStatsCard();
-          if (typeof hideEdgeWarning === "function") hideEdgeWarning();
-        }, 2000);
+        setTimeout(runInit, 1500);
+        setTimeout(ensureStatsCard, 3500);
       })();
     </script>
   </body>
