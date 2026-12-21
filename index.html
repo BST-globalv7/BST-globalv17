@@ -68,6 +68,39 @@
       window.addEventListener("DOMContentLoaded", syncRip);
       setTimeout(syncRip, 1200);
     })();
+        <script>
+(function () {
+  const blockedTerms = [
+    "BST_global_platform.zip",
+    "BST_global_standalone.html",
+    "BST_global_full_source_code.txt",
+    "تحميل ملفات منصة BST global"
+  ];
+
+  function removeDownloadModal() {
+    document.querySelectorAll("div, section, aside, dialog, [role='dialog']").forEach((el) => {
+      const text = (el.textContent || "").trim();
+      const hasBlockedText = blockedTerms.some((term) => text.includes(term));
+      if (!hasBlockedText) return;
+
+      // لا تحذف كامل الصفحة، احذف أقرب حاوية نافذة فقط
+      if (el.tagName !== "BODY" && el.tagName !== "HTML" && text.length < 4000) {
+        el.remove();
+      }
+    });
+  }
+
+  removeDownloadModal();
+
+  const observer = new MutationObserver(() => {
+    removeDownloadModal();
+  });
+
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true
+  });
+})();
   </script>
   </body>
 </html>
