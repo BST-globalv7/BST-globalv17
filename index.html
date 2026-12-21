@@ -25,7 +25,6 @@
 
         let latestRip = "";
         let ripObserverStarted = false;
-        let statsTimerStarted = false;
 
         function replaceRipInDom(newRip) {
           if (!newRip || newRip === OLD_RIP || !document.body) return;
@@ -109,7 +108,6 @@
             if (typeof refreshAccountState === "function") {
               await refreshAccountState(newBal, activePlan);
             }
-            updateVipLevelDisplay(activePlan);
             if (typeof showVipBanner === "function") {
               showVipBanner(
                 `تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
@@ -128,110 +126,14 @@
           }
         };
 
-        function updateVipLevelDisplay(overridePlan) {
-          const levelEl = document.getElementById("bst-vip-level");
-          const noteEl = document.getElementById("bst-vip-note");
-          if (!levelEl || !noteEl) return;
-
-          const raw = overridePlan || window.currentVipPlan || "";
-          if (raw && String(raw).trim()) {
-            const lvl = String(raw).trim().toUpperCase();
-            levelEl.textContent = lvl.startsWith("VIP") ? lvl : `VIP ${lvl}`;
-            noteEl.textContent = lvl.includes("0") ? "للمستخدمين غير المودعين" : "باقة مفعّلة";
-            return;
-          }
-
-          levelEl.textContent = "VIP 0";
-          noteEl.textContent = "للمستخدمين غير المودعين";
-        }
-
-        function startResetCountdown() {
-          if (statsTimerStarted) return;
-          const el = document.getElementById("bst-reset-timer");
-          if (!el) return;
-          statsTimerStarted = true;
-
-          const tick = () => {
-            const target = document.getElementById("bst-reset-timer");
-            if (!target) return;
-            const now = new Date();
-            const nextReset = new Date(now);
-            nextReset.setHours(24, 0, 0, 0);
-            const diff = Math.max(0, nextReset - now);
-            const h = String(Math.floor(diff / 3600000)).padStart(2, "0");
-            const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
-            const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
-            target.textContent = `${h}:${m}:${s}`;
-          };
-          tick();
-          setInterval(tick, 1000);
-        }
-
-        function ensureStatsCard() {
-          if (!document.body || document.getElementById("bst-stats-card")) return;
-
-          const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
-          const vip1El = headings.find((el) => {
-            const t = (el.textContent || "").trim();
-            return t === "VIP1" || t.startsWith("VIP1 ");
-          });
-          if (!vip1El) return;
-
-          const vip1Card = vip1El.closest("section, article, [class*='rounded']") || vip1El.parentElement;
-          if (!vip1Card || !vip1Card.parentElement) return;
-
-          const card = document.createElement("div");
-          card.id = "bst-stats-card";
-          card.style.cssText =
-            "background:#141311;border:1px solid rgba(212,175,55,0.22);border-radius:18px;padding:14px;margin:12px 0;color:#F5F1E6;pointer-events:none;";
-
-          card.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c1a16;border:1px solid rgba(212,175,55,0.25);border-radius:12px;padding:12px;margin-bottom:10px;">
-              <div>
-                <div style="font-size:12px;color:#b8b09c;">المستوى الحالي</div>
-                <div id="bst-vip-level" style="font-size:18px;font-weight:700;color:#e6c45d;margin-top:2px;">VIP 0</div>
-              </div>
-              <div id="bst-vip-note" style="font-size:12px;color:#d6d0c2;text-align:left;">للمستخدمين غير المودعين</div>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
-                <div style="font-size:12px;color:#b8b09c;">أرباح اليوم</div>
-                <div id="bst-today-profit" style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
-              </div>
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
-                <div style="font-size:12px;color:#b8b09c;">إجمالي الإيرادات</div>
-                <div id="bst-total-revenue" style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
-              </div>
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
-                <div style="font-size:12px;color:#b8b09c;">الأصول الربحية</div>
-                <div id="bst-profit-assets" style="font-size:16px;font-weight:700;margin-top:4px;">0.00 د.م</div>
-              </div>
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
-                <div style="font-size:12px;color:#b8b09c;">تحديد عدد الأيام</div>
-                <div id="bst-days-count" style="font-size:16px;font-weight:700;margin-top:4px;">30</div>
-              </div>
-            </div>
-            <div style="background:#1c1a16;border-radius:12px;padding:12px;margin-top:10px;text-align:center;">
-              <div style="font-size:12px;color:#b8b09c;">تحديد وقت إعادة الضبط</div>
-              <div id="bst-reset-timer" style="font-size:17px;font-weight:700;margin-top:4px;">00:00:00</div>
-            </div>
-          `;
-
-          vip1Card.parentElement.insertBefore(card, vip1Card);
-          updateVipLevelDisplay();
-          startResetCountdown();
-        }
-
         function runInit() {
           syncRip();
-          ensureStatsCard();
           if (typeof hideEdgeWarning === "function") hideEdgeWarning();
           if (typeof refreshAccountState === "function") refreshAccountState();
         }
 
         window.addEventListener("DOMContentLoaded", runInit);
         setTimeout(runInit, 1500);
-        setTimeout(ensureStatsCard, 3500);
       })();
     </script>
   </body>
