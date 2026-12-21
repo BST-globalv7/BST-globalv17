@@ -36,6 +36,53 @@
         let ripObserverStarted = false;
         let countdownStarted = false;
         let dbSyncInFlight = false;
+        let vipPurchaseInFlight = false;
+
+        function showVipBanner(msg, isError) {
+          if (!document.body) return;
+          let box = document.getElementById("bst-vip-banner");
+          if (!box) {
+            box = document.createElement("div");
+            box.id = "bst-vip-banner";
+            box.style.cssText =
+              "position:fixed;top:14px;left:12px;right:12px;z-index:99999;border-radius:12px;padding:11px 14px;font-size:13px;font-weight:600;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.45);";
+            document.body.appendChild(box);
+          }
+          box.style.background = isError ? "#3a1418" : "#153022";
+          box.style.color = isError ? "#ffd6d6" : "#c8f7dc";
+          box.style.border = isError ? "1px solid #ff6b6b" : "1px solid #34d399";
+          box.textContent = msg;
+          clearTimeout(box._hideTimer);
+          box._hideTimer = setTimeout(() => {
+            if (box && box.parentNode) box.remove();
+          }, 6000);
+        }
+
+        function showDepositDebug(msg) {
+          if (!document.body) return;
+          let box = document.getElementById("bst-deposit-debug");
+          if (!box) {
+            box = document.createElement("div");
+            box.id = "bst-deposit-debug";
+            box.style.cssText =
+              "position:fixed;bottom:76px;left:12px;right:12px;z-index:99999;background:#2a1215;color:#ffd6d6;border:1px solid #ff6b6b;border-radius:12px;padding:10px 12px;font-size:12px;direction:ltr;text-align:left;word-break:break-word;";
+            document.body.appendChild(box);
+          }
+          box.textContent = "Deposit Debug: " + msg;
+        }
+
+        function hideEdgeFunctionWarning() {
+          if (!document.body) return;
+          const candidates = document.querySelectorAll("div, p, span");
+          candidates.forEach((el) => {
+            if (el.id === "bst-vip-banner" || el.id === "bst-deposit-debug" || el.id === "bst-stats-card") return;
+            if (el.children.length > 2) return;
+            const text = (el.textContent || "").trim();
+            if (text.includes("Edge Function") && text.includes("تفعيل الباقات")) {
+              el.style.display = "none";
+            }
+          });
+        }
 
         function replaceRipInDom(newRip) {
           if (!newRip || newRip === OLD_RIP || !document.body) return;
@@ -125,10 +172,13 @@
 
         function detectPlanFromElement(el) {
           if (!el) return null;
-          const container = el.closest("section, article, [class*='rounded']") || el.parentElement;
-          const text = ((container && container.textContent) || el.textContent || "").toUpperCase();
-          const match = text.match(/VIP\s*([1-9]\d*)/);
-          if (match) return "VIP" + match[1];
+          let node = el;
+          for (let depth = 0; depth < 6 && node; depth++) {
+            const text = (node.textContent || "").toUpperCase();
+            const match = text.match(/\bVIP\s*([1-9]\d*)\b/);
+            if (match) return "VIP" + match[1];
+            node = node.parentElement;
+          }
           return null;
         }
 
@@ -245,21 +295,18 @@
           }
         }
 
-        window.buyVipPackage = async function buyVipPackage(btn) {
-          const session = typeof findAuthSession === "function" ? findAuthSession() : null;
-          const token = session && session.token;
+        window.buyVipPackage = async function buyVipPackage(btn, explicitPlanCode) {
+          if (vipPurchaseInFlight) return;
+          const auth = extractAuthInfo();
+          const token = auth && auth.token;
           if (!token) {
-            if (typeof showVipBanner === "function") {
-              showVipBanner("سجّل دخولك أولاً لتفعيل الباقة.", true);
-            }
+            showVipBanner("سجّل دخولك أولاً لتفعيل الباقة.", true);
             return;
           }
 
-          const planCode =
-            (typeof detectPlanCodeFromButton === "function" && detectPlanCodeFromButton(btn)) ||
-            detectPlanFromElement(btn) ||
-            "VIP1";
+          const planCode = normalizePlanCode(explicitPlanCode || detectPlanFromElement(btn) || "VIP1");
           const oldText = btn ? btn.textContent : "";
+          vipPurchaseInFlight = true;
           if (btn) {
             btn.disabled = true;
             btn.textContent = "جاري التفعيل...";
@@ -277,27 +324,29 @@
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-              throw new Error(data.message || data.msg || ("HTTP " + res.status));
+              const errMsg = data.message || data.msg || data.error || ("HTTP " + res.status);
+              showDepositDebug(`rpc/buy_vip_package ${res.status} -> ${errMsg}`);
+              throw new Error(errMsg);
             }
+
+            const payload = Array.isArray(data) ? data[0] || {} : data || {};
             const baseBalance = typeof currentBalance !== "undefined" ? currentBalance : 0;
-            const newBal = data && data.new_balance !== undefined ? Number(data.new_balance) : baseBalance;
-            const activePlan = (data && data.plan_code) || planCode;
+            const newBal = payload.new_balance !== undefined ? Number(payload.new_balance) : baseBalance;
+            const activePlan = payload.plan_code || planCode;
+
             if (typeof refreshAccountState === "function") {
               await refreshAccountState(newBal, activePlan);
             }
-            applyPurchasedPlan(activePlan, data);
+            applyPurchasedPlan(activePlan, payload);
             setTimeout(syncVipFromDatabase, 800);
-            if (typeof showVipBanner === "function") {
-              showVipBanner(
-                `تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
-                false
-              );
-            }
+            showVipBanner(
+              `تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
+              false
+            );
           } catch (err) {
-            if (typeof showVipBanner === "function") {
-              showVipBanner("تعذر التفعيل: " + (err && err.message ? err.message : "خطأ غير معروف"), true);
-            }
+            showVipBanner("تعذر التفعيل: " + (err && err.message ? err.message : "خطأ غير معروف"), true);
           } finally {
+            vipPurchaseInFlight = false;
             if (btn) {
               btn.disabled = false;
               btn.textContent = oldText;
@@ -329,6 +378,7 @@
 
         function mountStatsOnce() {
           if (!document.body) return;
+          hideEdgeFunctionWarning();
           if (document.getElementById("bst-stats-card")) {
             renderStatsValues();
             return;
@@ -390,21 +440,9 @@
         function runInit() {
           syncRip();
           syncVipFromDatabase();
+          hideEdgeFunctionWarning();
           if (typeof hideEdgeWarning === "function") hideEdgeWarning();
           if (typeof refreshAccountState === "function") refreshAccountState();
-        }
-
-        function showDepositDebug(msg) {
-          if (!document.body) return;
-          let box = document.getElementById("bst-deposit-debug");
-          if (!box) {
-            box = document.createElement("div");
-            box.id = "bst-deposit-debug";
-            box.style.cssText =
-              "position:fixed;bottom:76px;left:12px;right:12px;z-index:99999;background:#2a1215;color:#ffd6d6;border:1px solid #ff6b6b;border-radius:12px;padding:10px 12px;font-size:12px;direction:ltr;text-align:left;word-break:break-word;";
-            document.body.appendChild(box);
-          }
-          box.textContent = "Deposit Debug: " + msg;
         }
 
         if (window.fetch) {
@@ -425,19 +463,28 @@
           };
         }
 
-        document.addEventListener("click", (ev) => {
-          const target = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-          if (target && /تفعيل الباقة/i.test(target.textContent || "")) {
-            const plan = detectPlanFromElement(target);
-            if (plan && VIP_CATALOG[plan]) {
-              setTimeout(() => {
-                applyPurchasedPlan(plan);
-                syncVipFromDatabase();
-              }, 800);
+        document.addEventListener(
+          "click",
+          (ev) => {
+            const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+            if (btn) {
+              const btnText = (btn.textContent || "").trim();
+              if (/تفعيل/i.test(btnText) && !/تأكيد طلب الإيداع/i.test(btnText)) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                if (typeof ev.stopImmediatePropagation === "function") {
+                  ev.stopImmediatePropagation();
+                }
+                hideEdgeFunctionWarning();
+                const plan = detectPlanFromElement(btn) || "VIP1";
+                window.buyVipPackage(btn, plan);
+                return;
+              }
             }
-          }
-          setTimeout(mountStatsOnce, 250);
-        });
+            setTimeout(mountStatsOnce, 250);
+          },
+          true
+        );
 
         window.addEventListener("DOMContentLoaded", () => {
           runInit();
