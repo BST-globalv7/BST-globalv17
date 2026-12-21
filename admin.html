@@ -16,10 +16,12 @@
     .msg { margin-top: 12px; padding: 12px; border-radius: 10px; background: #111622; border: 1px solid #2c374d; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
     .hidden { display: none; }
     .row { border: 1px solid #283144; border-radius: 10px; padding: 12px; margin-top: 10px; background: #111622; }
+    .row div { margin-top: 4px; font-size: 14px; word-break: break-word; }
     .row-actions { display: flex; gap: 8px; margin-top: 10px; }
     .row-actions button { margin-top: 0; padding: 9px; font-size: 13px; }
     .approve { background: #22c55e; color: #07130b; }
     .reject { background: #ef4444; color: #fff; }
+    a.receipt-link { color: #f7c948; text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -48,7 +50,15 @@
     <div class="box">
       <h2>طلبات السحب المعلّقة</h2>
       <button id="refreshBtn" class="secondary" type="button">تحديث القائمة</button>
+      <div id="withdrawalsActionMsg" class="msg hidden"></div>
       <div id="withdrawalsList"></div>
+    </div>
+
+    <div class="box">
+      <h2>طلبات الإيداع المعلّقة</h2>
+      <button id="refreshDepositsBtn" class="secondary" type="button">تحديث قائمة الإيداعات</button>
+      <div id="depositsActionMsg" class="msg hidden"></div>
+      <div id="depositsList"></div>
     </div>
 
     <div class="box">
@@ -65,6 +75,14 @@
     function showMsg(el, text) {
       el.textContent = text;
       el.classList.remove("hidden");
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     async function sbFetch(path, options = {}) {
@@ -103,7 +121,7 @@
         accessToken = data.access_token;
         document.getElementById("loginBox").classList.add("hidden");
         document.getElementById("panelBox").classList.remove("hidden");
-        await loadWithdrawals();
+        await Promise.all([loadWithdrawals(), loadDeposits()]);
       } catch (err) {
         showMsg(loginMsg, "خطأ في الدخول: " + err.message);
       }
@@ -158,39 +176,161 @@
         list.innerHTML = "";
         rows.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
+          const payoutInfo = r.rip || r.rib || r.wallet || r.destination || r.account || "";
           const div = document.createElement("div");
           div.className = "row";
           div.innerHTML = `
-            <div><strong>البريد:</strong> ${email}</div>
-            <div><strong>المستخدم (UUID):</strong> ${r.user_id ?? ""}</div>
-            <div><strong>المبلغ:</strong> ${r.amount ?? ""}</div>
-            <div><strong>المرجع:</strong> ${r.id ?? ""}</div>
+            <div><strong>البريد:</strong> ${escapeHtml(email)}</div>
+            <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
+            <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
+            <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+            ${payoutInfo ? `<div><strong>بيانات التحويل:</strong> ${escapeHtml(payoutInfo)}</div>` : ""}
             <div class="row-actions">
-              <button class="approve" type="button" onclick="decideWithdraw('${r.id}', 'completed')">قبول</button>
-              <button class="reject" type="button" onclick="decideWithdraw('${r.id}', 'rejected')">رفض</button>
+              <button class="approve" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'completed')">قبول وخصم الرصيد</button>
+              <button class="reject" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'rejected')">رفض</button>
             </div>
           `;
           list.appendChild(div);
         });
       } catch (err) {
-        list.innerHTML = '<div class="msg">خطأ في جلب السحوبات: ' + err.message + '</div>';
+        list.innerHTML = '<div class="msg">خطأ في جلب السحوبات: ' + escapeHtml(err.message) + '</div>';
       }
     }
 
-    window.decideWithdraw = async function (orderId, status) {
+    window.decideWithdraw = async function (orderId, email, userId, amount, status) {
+      const msgEl = document.getElementById("withdrawalsActionMsg");
       try {
-        await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId), {
+        showMsg(msgEl, "جاري تحديث طلب السحب...");
+
+        if (status === "rejected") {
+          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+            method: "PATCH",
+            headers: { "Prefer": "return=representation" },
+            body: JSON.stringify({ status: "rejected" })
+          });
+          showMsg(msgEl, "تم رفض طلب السحب " + orderId);
+          await loadWithdrawals();
+          return;
+        }
+
+        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
           method: "PATCH",
           headers: { "Prefer": "return=representation" },
-          body: JSON.stringify({ status })
+          body: JSON.stringify({ status: "completed" })
         });
+
+        if (!Array.isArray(updated) || updated.length === 0) {
+          showMsg(msgEl, "تمت معالجة طلب السحب مسبقاً أو لم يعد معلّقاً.");
+          await loadWithdrawals();
+          return;
+        }
+
+        const targetUser = (email && email !== "غير متوفر") ? email : userId;
+        try {
+          const rpcResult = await sbFetch("/rest/v1/rpc/admin_deduct_balance_smart", {
+            method: "POST",
+            body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
+          });
+          showMsg(msgEl, "تم قبول السحب وخصم الرصيد بنجاح: " + JSON.stringify(rpcResult));
+        } catch (rpcErr) {
+          showMsg(
+            msgEl,
+            "تم قبول السحب وتحديث حالته إلى completed، لكن تعذر خصم الرصيد تلقائياً (" +
+              rpcErr.message +
+              "). راجع رصيد المستخدم في profiles يدوياً."
+          );
+        }
+
         await loadWithdrawals();
       } catch (err) {
-        alert("تعذر تحديث الطلب: " + err.message);
+        showMsg(msgEl, "تعذر تحديث طلب السحب: " + err.message);
+      }
+    };
+
+    async function loadDeposits() {
+      const list = document.getElementById("depositsList");
+      list.innerHTML = '<div class="msg">جاري التحميل...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/orders?type=eq.deposit&status=eq.pending&order=created_at.desc");
+        if (!Array.isArray(rows) || rows.length === 0) {
+          list.innerHTML = '<div class="msg">لا توجد طلبات إيداع معلّقة.</div>';
+          return;
+        }
+        const emailMap = await loadProfilesMap(rows.map((r) => r.user_id)).catch(() => ({}));
+        list.innerHTML = "";
+        rows.forEach((r) => {
+          const email = emailMap[r.user_id] || "غير متوفر";
+          const receiptVal = r.receipt_url || r.receipt_name || "";
+          const isUrl = /^https?:\/\//i.test(receiptVal);
+          const receiptHtml = receiptVal
+            ? (isUrl
+                ? `<div><strong>الوصل:</strong> <a class="receipt-link" href="${escapeHtml(receiptVal)}" target="_blank" rel="noopener">فتح صورة الوصل</a></div>`
+                : `<div><strong>اسم الوصل:</strong> ${escapeHtml(receiptVal)}</div>`)
+            : "";
+
+          const div = document.createElement("div");
+          div.className = "row";
+          div.innerHTML = `
+            <div><strong>البريد:</strong> ${escapeHtml(email)}</div>
+            <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
+            <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
+            <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+            ${receiptHtml}
+            <div class="row-actions">
+              <button class="approve" type="button" onclick="decideDeposit('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'completed')">قبول وإضافة الرصيد</button>
+              <button class="reject" type="button" onclick="decideDeposit('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'rejected')">رفض</button>
+            </div>
+          `;
+          list.appendChild(div);
+        });
+      } catch (err) {
+        list.innerHTML = '<div class="msg">خطأ في جلب الإيداعات: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    window.decideDeposit = async function (orderId, email, userId, amount, status) {
+      const msgEl = document.getElementById("depositsActionMsg");
+      try {
+        showMsg(msgEl, "جاري تحديث طلب الإيداع...");
+
+        if (status === "rejected") {
+          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+            method: "PATCH",
+            headers: { "Prefer": "return=representation" },
+            body: JSON.stringify({ status: "rejected" })
+          });
+          showMsg(msgEl, "تم رفض طلب الإيداع " + orderId);
+          await loadDeposits();
+          return;
+        }
+
+        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+          method: "PATCH",
+          headers: { "Prefer": "return=representation" },
+          body: JSON.stringify({ status: "completed" })
+        });
+
+        if (!Array.isArray(updated) || updated.length === 0) {
+          showMsg(msgEl, "تمت معالجة هذا الطلب مسبقاً أو لم يعد معلّقاً.");
+          await loadDeposits();
+          return;
+        }
+
+        const targetUser = (email && email !== "غير متوفر") ? email : userId;
+        const rpcResult = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", {
+          method: "POST",
+          body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
+        });
+
+        showMsg(msgEl, "تم قبول الإيداع وإضافة الرصيد بنجاح: " + JSON.stringify(rpcResult));
+        await loadDeposits();
+      } catch (err) {
+        showMsg(msgEl, "تعذر إتمام العملية: " + err.message);
       }
     };
 
     document.getElementById("refreshBtn").addEventListener("click", loadWithdrawals);
+    document.getElementById("refreshDepositsBtn").addEventListener("click", loadDeposits);
     document.getElementById("logoutBtn").addEventListener("click", () => {
       accessToken = "";
       document.getElementById("panelBox").classList.add("hidden");
