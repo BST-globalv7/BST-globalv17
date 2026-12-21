@@ -34542,12 +34542,10 @@ var supabase = createClient("https://frefnqyiiasbmappypxm.supabase.co", "sb_publ
 var ROULETTE_SEGMENTS = [
 	1,
 	5,
-	1,
-	5,
-	1,
-	5,
-	1,
-	5
+	50,
+	100,
+	500,
+	1e3
 ];
 var PHONE_EMAIL_DOMAIN = "phone.bstglobal.app";
 var WITHDRAW_AMOUNTS$1 = [
@@ -37797,7 +37795,8 @@ function RouletteView({ lang, account, onAccountUpdated, onBack }) {
 			setErrorMsg(message);
 			return;
 		}
-		const deltaToTarget = ((360 - (result.segmentIndex * SLICE_DEG + SLICE_DEG / 2)) % 360 - (currentRotRef.current % 360 + 360) % 360 + 360) % 360;
+		const winningSegmentIndex = ROULETTE_SEGMENTS.findIndex((value) => value === result.prize);
+		const deltaToTarget = ((360 - (winningSegmentIndex * SLICE_DEG + SLICE_DEG / 2)) % 360 - (currentRotRef.current % 360 + 360) % 360 + 360) % 360;
 		const nextRotation = currentRotRef.current + 2160 + deltaToTarget;
 		currentRotRef.current = nextRotation;
 		setRotation(nextRotation);
@@ -37967,11 +37966,10 @@ function RouletteView({ lang, account, onAccountUpdated, onBack }) {
 											x: labelPos.x,
 											y: labelPos.y,
 											fill: isGold ? "#0B0A07" : "#F5F1E6",
-											fontSize: "17",
+											fontSize: "14",
 											fontWeight: "700",
 											textAnchor: "middle",
 											dominantBaseline: "middle",
-											transform: `rotate(${midAngle} ${labelPos.x} ${labelPos.y})`,
 											children: lang === "ar" ? `${value} د.م.` : `${value} MAD`
 										})] }, `slice-${idx}`);
 									}),
