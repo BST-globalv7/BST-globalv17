@@ -22,6 +22,12 @@
         const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
         const OLD_RIP = "92929929292929292828";
+        const STORAGE_KEY = "bst_active_vip_stats_v1";
+
+        const VIP_CATALOG = {
+          VIP1: { label: "VIP 1", price: 100, dailyRate: 0.1, dailyProfit: 10, days: 30, total30: 300 },
+          VIP2: { label: "VIP 2", price: 250, dailyRate: 0.1, dailyProfit: 25, days: 30, total30: 750 },
+        };
 
         let latestRip = "";
         let ripObserverStarted = false;
@@ -72,6 +78,113 @@
           } catch (_) {}
         }
 
+        function loadSavedVipState() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+          } catch (_) {
+            return null;
+          }
+        }
+
+        function saveVipState(state) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (_) {}
+        }
+
+        function normalizePlanCode(code) {
+          if (!code) return null;
+          const clean = String(code).toUpperCase().replace(/\s+/g, "");
+          if (VIP_CATALOG[clean]) return clean;
+          const match = clean.match(/VIP(\d+)/);
+          if (match && VIP_CATALOG["VIP" + match[1]]) return "VIP" + match[1];
+          return clean;
+        }
+
+        function detectPlanFromElement(el) {
+          if (!el) return null;
+          const container = el.closest("section, article, [class*='rounded']") || el.parentElement;
+          const text = ((container && container.textContent) || el.textContent || "").toUpperCase();
+          const match = text.match(/VIP\s*([1-9]\d*)/);
+          if (match) return "VIP" + match[1];
+          return null;
+        }
+
+        function renderStatsValues(overrideState) {
+          const levelEl = document.getElementById("bst-vip-level");
+          const planMetaEl = document.getElementById("bst-vip-meta");
+          const todayEl = document.getElementById("bst-today-profit");
+          const totalEl = document.getElementById("bst-total-revenue");
+          const assetsEl = document.getElementById("bst-profit-assets");
+          const daysEl = document.getElementById("bst-days-count");
+          if (!levelEl) return;
+
+          const state = overrideState || loadSavedVipState();
+          if (!state || !state.planCode) {
+            levelEl.textContent = "VIP 0";
+            if (planMetaEl) planMetaEl.textContent = "المدة: 0 يوم • الربح اليومي: 0.00 د.م";
+            if (todayEl) todayEl.textContent = "0.00 د.م";
+            if (totalEl) totalEl.textContent = "0.00 د.م";
+            if (assetsEl) assetsEl.textContent = "0.00 د.م";
+            if (daysEl) daysEl.textContent = "0";
+            return;
+          }
+
+          const code = normalizePlanCode(state.planCode);
+          const catalog = VIP_CATALOG[code] || {};
+          const label = state.label || catalog.label || code;
+          const price = Number(state.price ?? catalog.price ?? 0);
+          const dailyProfit = Number(state.dailyProfit ?? catalog.dailyProfit ?? 0);
+          const days = Number(state.days ?? catalog.days ?? 30);
+          const totalRevenue = Number(state.totalRevenue ?? state.total30 ?? catalog.total30 ?? dailyProfit * days);
+          const todayProfit = Number(state.todayProfit ?? dailyProfit);
+
+          levelEl.textContent = label;
+          if (planMetaEl) {
+            planMetaEl.textContent = `المدة: ${days} يوم • الربح اليومي: ${dailyProfit.toFixed(2)} د.م`;
+          }
+          if (todayEl) todayEl.textContent = `${todayProfit.toFixed(2)} د.م`;
+          if (totalEl) totalEl.textContent = `${totalRevenue.toFixed(2)} د.م`;
+          if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
+          if (daysEl) daysEl.textContent = String(days);
+        }
+
+        function applyPurchasedPlan(planCode, serverData) {
+          const code = normalizePlanCode(planCode) || "VIP1";
+          const catalog = VIP_CATALOG[code] || {
+            label: code,
+            price: 0,
+            dailyProfit: 0,
+            days: 30,
+            total30: 0,
+          };
+
+          const state = {
+            planCode: code,
+            label: (serverData && serverData.plan_label) || catalog.label,
+            price: serverData && serverData.price !== undefined ? Number(serverData.price) : catalog.price,
+            dailyProfit:
+              serverData && serverData.daily_profit !== undefined
+                ? Number(serverData.daily_profit)
+                : catalog.dailyProfit,
+            days: serverData && serverData.days !== undefined ? Number(serverData.days) : catalog.days,
+            todayProfit:
+              serverData && serverData.today_profit !== undefined
+                ? Number(serverData.today_profit)
+                : catalog.dailyProfit,
+            totalRevenue:
+              serverData && serverData.total_revenue !== undefined
+                ? Number(serverData.total_revenue)
+                : catalog.total30,
+            purchasedAt: Date.now(),
+          };
+
+          window.currentVipPlan = state.label;
+          saveVipState(state);
+          renderStatsValues(state);
+        }
+
         window.buyVipPackage = async function buyVipPackage(btn) {
           const session = typeof findAuthSession === "function" ? findAuthSession() : null;
           const token = session && session.token;
@@ -82,7 +195,10 @@
             return;
           }
 
-          const planCode = typeof detectPlanCodeFromButton === "function" ? detectPlanCodeFromButton(btn) : null;
+          const planCode =
+            (typeof detectPlanCodeFromButton === "function" && detectPlanCodeFromButton(btn)) ||
+            detectPlanFromElement(btn) ||
+            "VIP1";
           const oldText = btn ? btn.textContent : "";
           if (btn) {
             btn.disabled = true;
@@ -109,6 +225,7 @@
             if (typeof refreshAccountState === "function") {
               await refreshAccountState(newBal, activePlan);
             }
+            applyPurchasedPlan(activePlan, data);
             if (typeof showVipBanner === "function") {
               showVipBanner(
                 `تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
@@ -150,7 +267,11 @@
         }
 
         function mountStatsOnce() {
-          if (!document.body || document.getElementById("bst-stats-card")) return;
+          if (!document.body) return;
+          if (document.getElementById("bst-stats-card")) {
+            renderStatsValues();
+            return;
+          }
 
           const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const vip1El = headings.find((el) => {
@@ -173,24 +294,24 @@
                 <div style="font-size:12px;color:#b8b09c;">المستوى الحالي</div>
                 <div id="bst-vip-level" style="font-size:18px;font-weight:700;color:#e6c45d;margin-top:2px;">VIP 0</div>
               </div>
-              <div style="font-size:12px;color:#d6d0c2;text-align:left;">للمستخدمين غير المودعين</div>
+              <div id="bst-vip-meta" style="font-size:12px;color:#d6d0c2;text-align:left;">المدة: 0 يوم • الربح اليومي: 0.00 د.م</div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
               <div style="background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">أرباح اليوم</div>
-                <div style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
+                <div id="bst-today-profit" style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
               </div>
               <div style="background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">إجمالي الإيرادات</div>
-                <div style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
+                <div id="bst-total-revenue" style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
               </div>
               <div style="background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">الأصول الربحية</div>
-                <div style="font-size:16px;font-weight:700;margin-top:4px;">0.00 د.م</div>
+                <div id="bst-profit-assets" style="font-size:16px;font-weight:700;margin-top:4px;">0.00 د.م</div>
               </div>
               <div style="background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">تحديد عدد الأيام</div>
-                <div style="font-size:16px;font-weight:700;margin-top:4px;">30</div>
+                <div id="bst-days-count" style="font-size:16px;font-weight:700;margin-top:4px;">0</div>
               </div>
             </div>
             <div style="background:#1c1a16;border-radius:12px;padding:12px;margin-top:10px;text-align:center;">
@@ -200,6 +321,7 @@
           `;
 
           vip1Card.parentElement.insertBefore(card, vip1Card);
+          renderStatsValues();
           startResetCountdown();
         }
 
@@ -209,7 +331,14 @@
           if (typeof refreshAccountState === "function") refreshAccountState();
         }
 
-        document.addEventListener("click", () => {
+        document.addEventListener("click", (ev) => {
+          const target = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+          if (target && /تفعيل الباقة/i.test(target.textContent || "")) {
+            const plan = detectPlanFromElement(target);
+            if (plan && VIP_CATALOG[plan]) {
+              setTimeout(() => applyPurchasedPlan(plan), 600);
+            }
+          }
           setTimeout(mountStatsOnce, 250);
         });
 
