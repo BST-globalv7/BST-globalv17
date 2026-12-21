@@ -144,11 +144,38 @@
     }
 
     function getRib(r) {
-      return r.rib || r.rip || r.bank_rib || r.account_number || r.iban || r.destination || r.account || r.wallet || "";
+      return (
+        r["الحساب البنكي"] ||
+        r["الحساب_البنكي"] ||
+        r.rib ||
+        r.rip ||
+        r.bank_rib ||
+        r.account_number ||
+        r.iban ||
+        r.destination ||
+        r.account ||
+        r.wallet ||
+        ""
+      );
     }
 
     function getTxRef(r) {
-      return r.transaction_id || r.tx_ref || r.tx_id || r.transaction_ref || r.operation_code || r.reference || r.order_code || "";
+      return (
+        r["معرف المعاملة"] ||
+        r["معرف_المعاملة"] ||
+        r.transaction_id ||
+        r.tx_ref ||
+        r.tx_id ||
+        r.transaction_ref ||
+        r.operation_code ||
+        r.reference ||
+        r.order_code ||
+        ""
+      );
+    }
+
+    function getReceipt(r) {
+      return r.receipt_url || r["اسم_الإيصال"] || r["اسم الإيصال"] || r.receipt_name || "";
     }
 
     async function sbFetch(path, options = {}) {
@@ -330,7 +357,7 @@
           const email = emailMap[r.user_id] || "غير متوفر";
           const ribVal = getRib(r);
           const txRefVal = getTxRef(r);
-          const receiptVal = r.receipt_url || r.receipt_name || "";
+          const receiptVal = getReceipt(r);
           const isUrl = /^https?:\/\//i.test(receiptVal);
           const receiptHtml = receiptVal
             ? (isUrl
