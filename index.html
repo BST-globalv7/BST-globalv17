@@ -1,64 +1,93 @@
-const { token } = findAuthSession();
-            if (!token) {
+        async function handleBuyVip(btn) {
+          const session = typeof findAuthSession === "function" ? findAuthSession() : null;
+          const token = session && session.token;
+          if (!token) {
+            if (typeof showVipBanner === "function") {
               showVipBanner("سجّل دخولك أولاً لتفعيل الباقة.", true);
-              return;
+            }
+            return;
+          }
+
+          const planCode =
+            typeof detectPlanCodeFromButton === "function"
+              ? detectPlanCodeFromButton(btn)
+              : null;
+          const oldText = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = "جاري التفعيل...";
+
+          try {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/buy_vip_package`, {
+              method: "POST",
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ p_plan_code: planCode }),
+            });
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data.message || data.msg || ("HTTP " + res.status));
             }
 
-            const planCode = detectPlanCodeFromButton(btn);
-            const oldText = btn.textContent;
-            btn.disabled = true;
-            btn.textContent = "جاري التفعيل...";
+            const baseBal = typeof currentBalance !== "undefined" ? currentBalance : 0;
+            const newBal =
+              data && data.new_balance !== undefined ? Number(data.new_balance) : baseBal;
+            const activePlan = (data && data.plan_code) || planCode;
 
-            try {
-              const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/buy_vip_package`, {
-                method: "POST",
-                headers: {
-                  apikey: SUPABASE_ANON_KEY,
-                  Authorization: `Bearer ${token}`,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ p_plan_code: planCode }),
-              });
-              const data = await res.json().catch(() => ({}));
-              if (!res.ok) {
-                throw new Error(data.message || data.msg || ("HTTP " + res.status));
-              }
-              const newBal = data && data.new_balance !== undefined ? Number(data.new_balance) : currentBalance;
-              const activePlan = (data && data.plan_code) || planCode;
+            if (typeof refreshAccountState === "function") {
               await refreshAccountState(newBal, activePlan);
-              showVipBanner(`تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`, false);
-            } catch (err) {
-              showVipBanner("تعذر التفعيل: " + (err.message || "خطأ غير معروف"), true);
-            } finally {
-              btn.disabled = false;
-              btn.textContent = oldText;
             }
-          },
-          true
-        );
+            if (typeof showVipBanner === "function") {
+              showVipBanner(
+                `تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
+                false
+              );
+            }
+          } catch (err) {
+            if (typeof showVipBanner === "function") {
+              showVipBanner("تعذر التفعيل: " + (err && err.message ? err.message : "خطأ غير معروف"), true);
+            }
+          } finally {
+            btn.disabled = false;
+            btn.textContent = oldText;
+          }
+        }
 
         function startSafeObserver() {
-          if (observerStarted || !document.body) return;
-          observerStarted = true;
+          if (typeof observerStarted !== "undefined" && observerStarted) return;
+          if (!document.body) return;
+          window.observerStarted = true;
+
           const observer = new MutationObserver(() => {
-            if (latestRip) replaceRipInDom(latestRip);
-            hideEdgeWarning();
+            if (typeof latestRip !== "undefined" && latestRip && typeof replaceRipInDom === "function") {
+              replaceRipInDom(latestRip);
+            }
+            if (typeof hideEdgeWarning === "function") {
+              hideEdgeWarning();
+            }
           });
           observer.observe(document.body, { childList: true, subtree: true });
         }
 
         window.addEventListener("DOMContentLoaded", () => {
           startSafeObserver();
-          syncRip();
-          hideEdgeWarning();
-          refreshAccountState();
+          if (typeof syncRip === "function") syncRip();
+          if (typeof hideEdgeWarning === "function") hideEdgeWarning();
+          if (typeof refreshAccountState === "function") refreshAccountState();
         });
+
         setTimeout(() => {
           startSafeObserver();
-          syncRip();
-          refreshAccountState();
+          if (typeof syncRip === "function") syncRip();
+          if (typeof refreshAccountState === "function") refreshAccountState();
         }, 1200);
-        setInterval(hideEdgeWarning, 2000);
+
+        setInterval(() => {
+          if (typeof hideEdgeWarning === "function") hideEdgeWarning();
+        }, 2000);
       })();
     </script>
   </body>
