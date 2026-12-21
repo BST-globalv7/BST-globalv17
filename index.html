@@ -394,6 +394,37 @@
           if (typeof refreshAccountState === "function") refreshAccountState();
         }
 
+        function showDepositDebug(msg) {
+          if (!document.body) return;
+          let box = document.getElementById("bst-deposit-debug");
+          if (!box) {
+            box = document.createElement("div");
+            box.id = "bst-deposit-debug";
+            box.style.cssText =
+              "position:fixed;bottom:76px;left:12px;right:12px;z-index:99999;background:#2a1215;color:#ffd6d6;border:1px solid #ff6b6b;border-radius:12px;padding:10px 12px;font-size:12px;direction:ltr;text-align:left;word-break:break-word;";
+            document.body.appendChild(box);
+          }
+          box.textContent = "Deposit Debug: " + msg;
+        }
+
+        if (window.fetch) {
+          const origFetch = window.fetch.bind(window);
+          window.fetch = async function (input, init) {
+            const url = typeof input === "string" ? input : (input && input.url) || "";
+            const res = await origFetch(input, init);
+            if (
+              url.includes("supabase.co") &&
+              !res.ok &&
+              (url.includes("deposit") || url.includes("storage") || url.includes("rpc"))
+            ) {
+              const clone = res.clone();
+              const bodyText = await clone.text().catch(() => "");
+              showDepositDebug(`${res.status} ${url.split("supabase.co")[1]} -> ${bodyText.slice(0, 180)}`);
+            }
+            return res;
+          };
+        }
+
         document.addEventListener("click", (ev) => {
           const target = ev.target && ev.target.closest ? ev.target.closest("button") : null;
           if (target && /تفعيل الباقة/i.test(target.textContent || "")) {
