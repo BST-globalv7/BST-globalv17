@@ -28,6 +28,26 @@
     .reject { background: #ef4444; color: #fff; }
     .badge-ok { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.16); color: #4ade80; font-size: 12px; font-weight: 700; }
     a.receipt-link { color: #f7c948; text-decoration: underline; }
+    .highlight-rib {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+    .highlight-tx {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(251, 146, 60, 0.16);
+      border: 1px solid rgba(251, 146, 60, 0.45);
+      color: #fdba74;
+      font-weight: 700;
+    }
     @media (max-width: 600px) { .stats-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -123,6 +143,14 @@
       return Number(num || 0).toLocaleString("ar-DZ", { maximumFractionDigits: 2 });
     }
 
+    function getRib(r) {
+      return r.rib || r.rip || r.bank_rib || r.account_number || r.iban || r.destination || r.account || r.wallet || "";
+    }
+
+    function getTxRef(r) {
+      return r.transaction_id || r.tx_ref || r.tx_id || r.transaction_ref || r.operation_code || r.reference || r.order_code || "";
+    }
+
     async function sbFetch(path, options = {}) {
       const headers = {
         "apikey": SUPABASE_KEY,
@@ -214,7 +242,8 @@
         list.innerHTML = "";
         rows.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
-          const payoutInfo = r.rip || r.rib || r.wallet || r.destination || r.account || "";
+          const ribVal = getRib(r);
+          const txRefVal = getTxRef(r);
           const div = document.createElement("div");
           div.className = "row";
           div.innerHTML = `
@@ -222,7 +251,8 @@
             <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
             <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
             <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
-            ${payoutInfo ? `<div><strong>بيانات التحويل:</strong> ${escapeHtml(payoutInfo)}</div>` : ""}
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
             <div class="row-actions">
               <button class="approve" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'completed')">قبول وخصم الرصيد</button>
               <button class="reject" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'rejected')">رفض</button>
@@ -298,6 +328,8 @@
         list.innerHTML = "";
         rows.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
+          const ribVal = getRib(r);
+          const txRefVal = getTxRef(r);
           const receiptVal = r.receipt_url || r.receipt_name || "";
           const isUrl = /^https?:\/\//i.test(receiptVal);
           const receiptHtml = receiptVal
@@ -313,6 +345,8 @@
             <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
             <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
             <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
             ${receiptHtml}
             <div class="row-actions">
               <button class="approve" type="button" onclick="decideDeposit('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'completed')">قبول وإضافة الرصيد</button>
@@ -400,6 +434,8 @@
         list.innerHTML = "";
         arr.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
+          const ribVal = getRib(r);
+          const txRefVal = getTxRef(r);
           const typeLabel = r.type === "deposit" ? "إيداع" : (r.type === "withdraw" ? "سحب" : (r.type || "غير محدد"));
           const dateText = r.created_at ? new Date(r.created_at).toLocaleString("ar-DZ") : "";
           const div = document.createElement("div");
@@ -410,6 +446,8 @@
             <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
             <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
             <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
             ${dateText ? `<div><strong>التاريخ:</strong> ${escapeHtml(dateText)}</div>` : ""}
           `;
           list.appendChild(div);
