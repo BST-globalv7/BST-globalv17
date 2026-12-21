@@ -34976,30 +34976,21 @@ async function activateVipPackageInSupabase(account, level) {
 		firstProfit: pkg.dailyProfit
 	};
 }
-async function spinRouletteInSupabase(account) {
-	if (account.rouletteSpins <= 0) return {
+async function spinRouletteInSupabase() {
+	const { data, error } = await supabase.rpc("spin_roulette");
+	if (error) return {
 		ok: false,
-		errorKey: "noSpins"
+		errorKey: isRlsOrPermissionError(error) ? "rlsDenied" : "failed"
 	};
-	const segmentIndex = Math.floor(Math.random() * ROULETTE_SEGMENTS.length);
-	const prize = ROULETTE_SEGMENTS[segmentIndex];
-	const { error: histError } = await supabase.from("roulette_history").insert({
-		user_id: account.id,
-		prize
-	});
-	if (histError) return {
+	if (!data?.ok) return {
 		ok: false,
-		errorKey: isRlsOrPermissionError(histError) ? "rlsDenied" : "failed"
+		errorKey: data?.error === "no_spins" ? "noSpins" : "failed"
 	};
-	const { error: profError } = await supabase.from("profiles").update({
-		roulette_spins: Math.max(0, account.rouletteSpins - 1),
-		balance: Math.round((account.balance + prize) * 100) / 100,
-		last_roulette_prize: prize,
-		updated_at: (/* @__PURE__ */ new Date()).toISOString()
-	}).eq("id", account.id);
-	if (profError) return {
+	const segmentIndex = Number(data.segment_index);
+	const prize = Number(data.prize);
+	if (!Number.isInteger(segmentIndex) || segmentIndex < 0 || segmentIndex >= ROULETTE_SEGMENTS.length || !Number.isFinite(prize)) return {
 		ok: false,
-		errorKey: isRlsOrPermissionError(profError) ? "rlsDenied" : "failed"
+		errorKey: "failed"
 	};
 	const refreshed = await fetchCurrentAccountFromSupabase();
 	if (!refreshed.account) return {
@@ -37733,7 +37724,7 @@ function RouletteView({ lang, account, onAccountUpdated, onBack }) {
 		setWinPrize(null);
 		setErrorMsg(null);
 		setSpinning(true);
-		const result = await spinRouletteInSupabase(account);
+		const result = await spinRouletteInSupabase();
 		if (!result.ok) {
 			setSpinning(false);
 			if (result.errorKey === "rlsDenied") setErrorMsg(lang === "ar" ? "سحب عجلة الروليت محمي بسياسات أمان قاعدة البيانات ويتم عبر الخادم (Edge Function)." : "Roulette spins are protected by database security policies and must be processed server-side (Edge Function).");
