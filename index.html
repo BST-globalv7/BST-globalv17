@@ -17,56 +17,187 @@
   </head>
   <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
     <div id="root"></div>
-      <script>
-    (function () {
-      const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
-      const SUPABASE_ANON_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
-      const OLD_RIP = "92929929292929292828";
 
-      let latestRip = "";
+    <script>
+      (function () {
+        const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
+        const OLD_RIP = "92929929292929292828";
 
-      function replaceRipInDom(newRip) {
-        if (!newRip || newRip === OLD_RIP) return;
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        let node;
-        while ((node = walker.nextNode())) {
-          if (node.nodeValue && node.nodeValue.includes(OLD_RIP)) {
-            node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
+        let latestRip = "";
+
+        function replaceRipInDom(newRip) {
+          if (!newRip || newRip === OLD_RIP) return;
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = walker.nextNode())) {
+            if (node.nodeValue && node.nodeValue.includes(OLD_RIP)) {
+              node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
+            }
           }
         }
-      }
 
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        const originalWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
-        navigator.clipboard.writeText = function (text) {
-          const target = text === OLD_RIP && latestRip ? latestRip : text;
-          return originalWriteText(target);
-        };
-      }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          const originalWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
+          navigator.clipboard.writeText = function (text) {
+            const target = text === OLD_RIP && latestRip ? latestRip : text;
+            return originalWriteText(target);
+          };
+        }
 
-      async function syncRip() {
-        if (SUPABASE_URL.startsWith("YOUR_") || SUPABASE_ANON_KEY.startsWith("YOUR_")) return;
-        try {
-          const url = `${SUPABASE_URL}/rest/v1/payment_settings?select=rip_number&order=id.desc&limit=1`;
-          const res = await fetch(url, {
-            headers: {
-              apikey: SUPABASE_ANON_KEY,
-              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            },
+        async function syncRip() {
+          try {
+            const url = `${SUPABASE_URL}/rest/v1/payment_settings?select=rip_number&order=id.desc&limit=1`;
+            const res = await fetch(url, {
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+              },
+            });
+            if (!res.ok) return;
+            const rows = await res.json();
+            const rip = rows && rows[0] && rows[0].rip_number ? String(rows[0].rip_number).trim() : "";
+            if (!rip) return;
+            latestRip = rip;
+            replaceRipInDom(rip);
+          } catch (_) {}
+        }
+
+        function findAccessToken() {
+          if (window.accessToken) return window.accessToken;
+          const directKeys = ["bst_access_token", "sb_access_token", "supabase.auth.token"];
+          for (const k of directKeys) {
+            const val = localStorage.getItem(k);
+            if (!val) continue;
+            if (val.startsWith("eyJ")) return val;
+            try {
+              const parsed = JSON.parse(val);
+              const token =
+                parsed?.access_token ||
+                parsed?.currentSession?.access_token ||
+                parsed?.session?.access_token ||
+                parsed?.[0]?.access_token;
+              if (token) return token;
+            } catch (_) {}
+          }
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i) || "";
+            if (key.includes("auth-token")) {
+              try {
+                const parsed = JSON.parse(localStorage.getItem(key) || "{}");
+                const token = parsed?.access_token || parsed?.currentSession?.access_token;
+                if (token) return token;
+              } catch (_) {}
+            }
+          }
+          return "";
+        }
+
+        function hideEdgeWarning() {
+          const all = document.querySelectorAll("div, p, span");
+          all.forEach((el) => {
+            if (el.children.length === 0) {
+              const txt = (el.textContent || "").trim();
+              if (txt.includes("Edge Function") || txt.includes("تفعيل الباقات محمي بسياسات أمان")) {
+                const box = el.closest("div[class*='border'], div[class*='rounded'], div[class*='bg-']") || el;
+                box.style.display = "none";
+              }
+            }
           });
-          if (!res.ok) return;
-          const rows = await res.json();
-          const rip = rows && rows[0] && rows[0].rip_number ? String(rows[0].rip_number).trim() : "";
-          if (!rip) return;
-          latestRip = rip;
-          replaceRipInDom(rip);
-          const observer = new MutationObserver(() => replaceRipInDom(rip));
-          observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-        } catch (_) {}
-      }
+        }
 
-      window.addEventListener("DOMContentLoaded", syncRip);
-      setTimeout(syncRip, 1200);
-    })();
+        function detectPlanCodeFromButton(btn) {
+          const container = btn.closest("div[class*='rounded'], section, article, li") || document.body;
+          const text = (container.textContent || "").toUpperCase();
+          const match = text.match(/\bVIP\s*([0-9]+)\b/);
+          if (match) return "VIP" + match[1];
+          return "VIP1";
+        }
+
+        function showVipBanner(message, isError) {
+          let banner = document.getElementById("bst-vip-rpc-banner");
+          if (!banner) {
+            banner = document.createElement("div");
+            banner.id = "bst-vip-rpc-banner";
+            banner.style.cssText =
+              "position:fixed;bottom:76px;left:12px;right:12px;z-index:9999;padding:12px 14px;border-radius:12px;font-size:13px;font-weight:700;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.45);";
+            document.body.appendChild(banner);
+          }
+          banner.style.background = isError ? "#3b1116" : "#103320";
+          banner.style.color = isError ? "#fecaca" : "#bbf7d0";
+          banner.style.border = isError ? "1px solid #ef4444" : "1px solid #22c55e";
+          banner.textContent = message;
+          clearTimeout(banner._t);
+          banner._t = setTimeout(() => {
+            banner.remove();
+          }, 6000);
+        }
+
+        document.addEventListener(
+          "click",
+          async (ev) => {
+            const btn = ev.target.closest("button");
+            if (!btn) return;
+            const label = (btn.textContent || "").trim();
+            if (!label.includes("تفعيل الباقة")) return;
+
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+
+            const token = findAccessToken();
+            if (!token) {
+              showVipBanner("سجّل دخولك أولاً لتفعيل الباقة.", true);
+              return;
+            }
+
+            const planCode = detectPlanCodeFromButton(btn);
+            const oldText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "جاري التفعيل...";
+
+            try {
+              const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/buy_vip_package`, {
+                method: "POST",
+                headers: {
+                  apikey: SUPABASE_ANON_KEY,
+                  Authorization: `Bearer ${token}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ p_plan_code: planCode }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                throw new Error(data.message || data.msg || ("HTTP " + res.status));
+              }
+              const newBal = data && data.new_balance !== undefined ? Number(data.new_balance).toFixed(2) : "";
+              showVipBanner(`تم تفعيل ${planCode} بنجاح${newBal ? " — الرصيد الجديد: " + newBal : ""}`, false);
+              setTimeout(() => location.reload(), 1200);
+            } catch (err) {
+              showVipBanner("تعذر التفعيل: " + (err.message || "خطأ غير معروف"), true);
+            } finally {
+              btn.disabled = false;
+              btn.textContent = oldText;
+            }
+          },
+          true
+        );
+
+        const observer = new MutationObserver(() => {
+          if (latestRip) replaceRipInDom(latestRip);
+          hideEdgeWarning();
+        });
+
+        window.addEventListener("DOMContentLoaded", () => {
+          syncRip();
+          hideEdgeWarning();
+          if (document.body) {
+            observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+          }
+        });
+        setTimeout(syncRip, 1200);
+        setInterval(hideEdgeWarning, 1500);
+      })();
+    </script>
   </body>
 </html>
