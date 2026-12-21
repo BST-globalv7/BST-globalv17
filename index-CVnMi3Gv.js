@@ -38777,128 +38777,6 @@ function DashboardView({ lang, session, onAccountUpdated, onToggleLang, onOpenSu
 		]
 	});
 }
-// src/components/TempDownloadBar.tsx
-var DOWNLOAD_ITEMS = [
-	{
-		id: "zip",
-		label: "BST_global_platform.zip",
-		sub: "المشروع الكامل مع الصور وملف HTML (6.8 MB)",
-		url: "/BST_global_platform.zip",
-		filename: "BST_global_platform.zip",
-		icon: FolderArchive
-	},
-	{
-		id: "html",
-		label: "BST_global_standalone.html",
-		sub: "ملف HTML واحد مستقل وجاهز للتشغيل (5.5 MB)",
-		url: "/BST_global_standalone.html",
-		filename: "BST_global_standalone.html",
-		icon: FileCode
-	},
-	{
-		id: "txt",
-		label: "BST_global_full_source_code.txt",
-		sub: "الكود البرمجي الكامل نصياً (233 KB)",
-		url: "/BST_global_full_source_code.txt",
-		filename: "BST_global_full_source_code.txt",
-		icon: FileText
-	}
-];
-function TempDownloadBar() {
-	const [open, setOpen] = import_react.useState(true);
-	const [status, setStatus] = import_react.useState(null);
-	const [downloadingId, setDownloadingId] = import_react.useState(null);
-	const triggerDownload = async (item) => {
-		setStatus(null);
-		setDownloadingId(item.id);
-		try {
-			const response = await fetch(item.url);
-			if (!response.ok) throw new Error("download_failed");
-			const blob = await response.blob();
-			const blobUrl = URL.createObjectURL(blob);
-			const anchor = document.createElement("a");
-			anchor.href = blobUrl;
-			anchor.download = item.filename;
-			document.body.appendChild(anchor);
-			anchor.click();
-			anchor.remove();
-			window.setTimeout(() => URL.revokeObjectURL(blobUrl), 4e3);
-			setStatus(`تم بدء تحميل ${item.filename}`);
-		} catch {
-			setStatus(`تعذر التحميل التلقائي — اضغط مطولاً على الرابط لحفظ ${item.filename}`);
-		} finally {
-			setDownloadingId(null);
-		}
-	};
-	if (!open) return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-		type: "button",
-		onClick: () => setOpen(true),
-		className: "bst-gold-btn fixed bottom-20 start-4 z-50 flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-bold shadow-[0_12px_30px_-8px_rgba(0,0,0,0.9)] lg:bottom-5",
-		children: [/* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "تحميل الملفات" })]
-	});
-	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		dir: "rtl",
-		className: "fixed inset-x-3 bottom-20 z-50 mx-auto max-w-md overflow-hidden rounded-[22px] bg-[#111114]/98 ring-1 ring-[#D4AF37]/45 shadow-[0_24px_70px_-16px_rgba(0,0,0,0.95)] backdrop-blur-md lg:bottom-5 lg:end-5 lg:start-auto lg:mx-0",
-		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "bst-gold-rim h-[2px] w-full",
-				"aria-hidden": "true"
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center justify-between gap-3 border-b border-white/8 px-4 py-3",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-2",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-4 w-4 text-[#E6C96D]" }), /* @__PURE__ */ import_jsx_runtime.jsx("h3", {
-						className: "text-sm font-bold text-[#F5F1E6]",
-						children: "تحميل ملفات منصة BST global"
-					})]
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					onClick: () => setOpen(false),
-					"aria-label": "إخفاء",
-					className: "flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#9F9A8E] hover:bg-white/6 hover:text-[#F5F1E6]",
-					children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" })
-				})]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "space-y-2 p-3.5",
-				children: [DOWNLOAD_ITEMS.map((item) => {
-					const Icon = item.icon;
-					const busy = downloadingId === item.id;
-					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						disabled: busy,
-						onClick: () => triggerDownload(item),
-						className: "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-[#0B0B0E] px-3.5 py-2.5 text-start ring-1 ring-[#D4AF37]/25 transition-colors hover:bg-[#1C180F] hover:ring-[#D4AF37]/55 disabled:opacity-70",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex min-w-0 items-center gap-2.5",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1A160D] text-[#E6C96D]",
-								children: /* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "h-4 w-4" })
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "min-w-0",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-									dir: "ltr",
-									className: "truncate text-right text-xs font-bold text-[#F5F1E6]",
-									children: item.label
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-									className: "mt-0.5 text-[11px] text-[#9F9A8E]",
-									children: item.sub
-								})]
-							})]
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: "bst-gold-btn shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-bold",
-							children: busy ? "..." : "تحميل"
-						})]
-					}, item.id);
-				}), status && /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-					className: "flex items-center gap-1.5 rounded-xl bg-[#1D190E] px-3 py-2 text-[11px] font-medium text-[#F0D788] ring-1 ring-[#D4AF37]/30",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5 shrink-0 text-[#34D399]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: status })]
-				})]
-			})
-		]
-	});
-}
 // src/App.tsx
 var HERO_BACKDROP_SRC = "./src/assets/images/bst_hero_backdrop_1797646931159.jpg";
 var LANG_KEY = "bst_global_lang";
@@ -39159,8 +39037,7 @@ function App() {
 				lang,
 				type: legalType,
 				onClose: () => setLegalType(null)
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx(TempDownloadBar, {})
+			})
 		]
 	});
 }
