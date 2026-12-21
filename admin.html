@@ -20,6 +20,9 @@
     .stat-label { font-size: 12px; color: #9fb0c7; }
     .stat-value { margin-top: 6px; font-size: 18px; font-weight: 700; color: #f7c948; }
     .stat-sub { margin-top: 4px; font-size: 12px; color: #c7d1e0; }
+    .vip-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    .vip-table th, .vip-table td { border: 1px solid #283144; padding: 10px; text-align: right; }
+    .vip-table th { background: #111622; color: #f7c948; }
     .row { border: 1px solid #283144; border-radius: 10px; padding: 12px; margin-top: 10px; background: #111622; }
     .row div { margin-top: 4px; font-size: 14px; word-break: break-word; }
     .row-actions { display: flex; gap: 8px; margin-top: 10px; }
@@ -83,6 +86,29 @@
           <div class="stat-sub">من الطلبات المقبولة</div>
         </div>
       </div>
+    </div>
+
+    <div class="box">
+      <h2>إحصاءات الباقات VIP</h2>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">إجمالي المشتركين (مميزون)</div>
+          <div id="vipTotalUsers" class="stat-value">0</div>
+          <div class="stat-sub">عبر جميع الباقات</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">الاشتراكات النشطة</div>
+          <div id="vipTotalActive" class="stat-value">0</div>
+          <div class="stat-sub">حالة active</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">مجموع مبالغ الباقات</div>
+          <div id="vipTotalAmount" class="stat-value">0</div>
+          <div class="stat-sub">إجمالي الاشتراكات</div>
+        </div>
+      </div>
+      <button id="refreshVipStatsBtn" class="secondary" type="button">تحديث إحصاءات الباقات</button>
+      <div id="vipStatsTableWrap"></div>
     </div>
 
     <div class="box">
@@ -214,11 +240,66 @@
         accessToken = data.access_token;
         document.getElementById("loginBox").classList.add("hidden");
         document.getElementById("panelBox").classList.remove("hidden");
-        await Promise.all([loadWithdrawals(), loadDeposits(), loadApprovedOrders()]);
+        await Promise.all([loadWithdrawals(), loadDeposits(), loadApprovedOrders(), loadVipStats()]);
       } catch (err) {
         showMsg(loginMsg, "خطأ في الدخول: " + err.message);
       }
     });
+
+    async function loadVipStats() {
+      const wrap = document.getElementById("vipStatsTableWrap");
+      wrap.innerHTML = '<div class="msg">جاري تحميل إحصاءات الباقات...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/rpc/admin_vip_stats", {
+          method: "POST",
+          body: JSON.stringify({})
+        });
+        const arr = Array.isArray(rows) ? rows : [];
+
+        let totalUsers = 0;
+        let totalActive = 0;
+        let totalAmount = 0;
+        arr.forEach((r) => {
+          totalUsers += Number(r.users_count || 0);
+          totalActive += Number(r.active_count || 0);
+          totalAmount += Number(r.total_amount || 0);
+        });
+
+        document.getElementById("vipTotalUsers").textContent = formatNum(totalUsers);
+        document.getElementById("vipTotalActive").textContent = formatNum(totalActive);
+        document.getElementById("vipTotalAmount").textContent = formatNum(totalAmount);
+
+        if (arr.length === 0) {
+          wrap.innerHTML = '<div class="msg">لا توجد اشتراكات باقات مسجّلة بعد.</div>';
+          return;
+        }
+
+        const bodyHtml = arr.map((r) => `
+          <tr>
+            <td><strong>${escapeHtml(r.plan_code)}</strong></td>
+            <td>${escapeHtml(formatNum(r.users_count))}</td>
+            <td>${escapeHtml(formatNum(r.active_count))}</td>
+            <td>${escapeHtml(formatNum(r.total_amount))}</td>
+          </tr>
+        `).join("");
+
+        wrap.innerHTML = `
+          <table class="vip-table">
+            <thead>
+              <tr>
+                <th>الباقة</th>
+                <th>عدد المشتركين</th>
+                <th>النشطة</th>
+                <th>مجموع المبالغ</th>
+              </tr>
+            </thead>
+            <tbody>${bodyHtml}</tbody>
+          </table>
+        `;
+      } catch (err) {
+        wrap.innerHTML = '<div class="msg">تعذر جلب إحصاءات الباقات: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
 
     document.getElementById("depositBtn").addEventListener("click", async () => {
       const depositMsg = document.getElementById("depositMsg");
@@ -484,6 +565,7 @@
       }
     }
 
+    document.getElementById("refreshVipStatsBtn").addEventListener("click", loadVipStats);
     document.getElementById("refreshBtn").addEventListener("click", loadWithdrawals);
     document.getElementById("refreshDepositsBtn").addEventListener("click", loadDeposits);
     document.getElementById("refreshApprovedBtn").addEventListener("click", loadApprovedOrders);
