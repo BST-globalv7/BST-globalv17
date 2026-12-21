@@ -5,118 +5,180 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>لوحة الإدارة - BST</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0d0f14; color: #f3f4f6; margin: 0; padding: 16px; }
-    .card { max-width: 680px; margin: 0 auto 16px; background: #161a23; border: 1px solid #2b3140; border-radius: 12px; padding: 16px; }
-    h2 { margin: 0 0 12px; color: #f5c451; font-size: 18px; }
-    input, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #374151; font-size: 15px; box-sizing: border-box; }
-    input { background: #0d0f14; color: #fff; }
-    button { background: #f5c451; color: #111; font-weight: 700; border: none; cursor: pointer; }
-    button.approve { background: #16a34a; color: #fff; width: auto; padding: 8px 12px; margin: 0 4px 0 0; }
-    button.reject { background: #dc2626; color: #fff; width: auto; padding: 8px 12px; margin: 0; }
-    button.refresh { background: #2563eb; color: #fff; width: auto; padding: 8px 12px; margin: 0; }
-    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #262c3a; flex-wrap: wrap; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 20px; background: #0d1017; color: #eef2f7; }
+    .box { max-width: 680px; margin: 0 auto; background: #161b26; border: 1px solid #283144; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    h2 { margin: 0 0 14px; font-size: 19px; color: #f7c948; }
+    label { display: block; margin: 10px 0 6px; font-size: 14px; color: #c7d1e0; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #323d54; background: #0e131c; color: #fff; font-size: 15px; }
+    button { width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 10px; background: #f7c948; color: #111; font-weight: 700; font-size: 15px; cursor: pointer; }
+    button.secondary { background: #283144; color: #fff; margin-top: 8px; }
+    .msg { margin-top: 12px; padding: 12px; border-radius: 10px; background: #111622; border: 1px solid #2c374d; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
     .hidden { display: none; }
-    #msg { color: #f5c451; margin-top: 10px; font-size: 14px; }
+    .row { border: 1px solid #283144; border-radius: 10px; padding: 12px; margin-top: 10px; background: #111622; }
+    .row-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .row-actions button { margin-top: 0; padding: 9px; font-size: 13px; }
+    .approve { background: #22c55e; color: #07130b; }
+    .reject { background: #ef4444; color: #fff; }
   </style>
 </head>
 <body>
-  <div class="card" id="loginCard">
+
+  <div id="loginBox" class="box">
     <h2>تسجيل دخول الإدارة</h2>
-    <input id="email" type="email" placeholder="البريد الإلكتروني للإدارة" />
-    <input id="password" type="password" placeholder="كلمة المرور" />
-    <button onclick="signIn()">دخول</button>
+    <label for="email">البريد الإلكتروني للإدارة</label>
+    <input id="email" type="email" autocomplete="username" placeholder="admin@example.com" />
+    <label for="password">كلمة المرور</label>
+    <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+    <button id="loginBtn" type="button">دخول</button>
+    <div id="loginMsg" class="msg hidden"></div>
   </div>
 
-  <div class="hidden" id="panel">
-    <div class="card">
-      <h2>إضافة رصيد (إيداع يدوي)</h2>
-      <input id="identifier" type="text" placeholder="معرّف المستخدم مثل user_73d7edf6" />
-      <input id="amount" type="number" step="0.01" placeholder="المبلغ" />
-      <button onclick="addDeposit()">إضافة رصيد</button>
+  <div id="panelBox" class="hidden">
+    <div class="box">
+      <h2>إضافة رصيد</h2>
+      <label for="userId">معرّف المستخدم (User ID)</label>
+      <input id="userId" type="text" placeholder="UUID المستخدم" />
+      <label for="amount">المبلغ</label>
+      <input id="amount" type="number" step="0.01" placeholder="500" />
+      <button id="depositBtn" type="button">إضافة رصيد</button>
+      <div id="depositMsg" class="msg hidden"></div>
     </div>
 
-    <div class="card">
-      <div class="top">
-        <h2>طلبات السحب المعلّقة (pending)</h2>
-        <button class="refresh" onclick="loadOrders()">تحديث</button>
-      </div>
-      <div id="ordersList">جاري التحميل...</div>
+    <div class="box">
+      <h2>طلبات السحب المعلّقة</h2>
+      <button id="refreshBtn" class="secondary" type="button">تحديث القائمة</button>
+      <div id="withdrawalsList"></div>
+    </div>
+
+    <div class="box">
+      <button id="logoutBtn" class="secondary" type="button">تسجيل الخروج</button>
     </div>
   </div>
 
-  <div class="card" id="msg"></div>
+  <script>
+    const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
 
-  <script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    let accessToken = "";
 
-    const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
-    const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    const setMsg = (t) => (document.getElementById('msg').textContent = t);
-
-    window.signIn = async () => {
-      const email = document.getElementById('email').value.trim();
-      const password = document.getElementById('password').value;
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) return setMsg('خطأ في الدخول: ' + error.message);
-      showPanel();
-    };
-
-    async function showPanel() {
-      document.getElementById('loginCard').classList.add('hidden');
-      document.getElementById('panel').classList.remove('hidden');
-      await loadOrders();
+    function showMsg(el, text) {
+      el.textContent = text;
+      el.classList.remove("hidden");
     }
 
-    window.addDeposit = async () => {
-      const p_identifier = document.getElementById('identifier').value.trim();
-      const p_amount = Number(document.getElementById('amount').value);
-      const { data, error } = await supabase.rpc('admin_add_deposit', { p_identifier, p_amount });
-      if (error) return setMsg('فشل الإيداع: ' + error.message);
-      setMsg('تمت الإضافة. الرصيد الجديد: ' + (data?.[0]?.new_balance ?? ''));
+    async function sbFetch(path, options = {}) {
+      const headers = {
+        "apikey": SUPABASE_KEY,
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      };
+      if (accessToken) {
+        headers["Authorization"] = "Bearer " + accessToken;
+      }
+      const res = await fetch(SUPABASE_URL + path, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.msg || data.message || data.error_description || ("HTTP " + res.status));
+      }
+      return data;
+    }
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const loginMsg = document.getElementById("loginMsg");
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email || !password) {
+        showMsg(loginMsg, "أدخل البريد الإلكتروني وكلمة المرور.");
+        return;
+      }
+
+      try {
+        showMsg(loginMsg, "جاري تسجيل الدخول...");
+        const data = await sbFetch("/auth/v1/token?grant_type=password", {
+          method: "POST",
+          body: JSON.stringify({ email, password })
+        });
+        accessToken = data.access_token;
+        document.getElementById("loginBox").classList.add("hidden");
+        document.getElementById("panelBox").classList.remove("hidden");
+        await loadWithdrawals();
+      } catch (err) {
+        showMsg(loginMsg, "خطأ في الدخول: " + err.message);
+      }
+    });
+
+    document.getElementById("depositBtn").addEventListener("click", async () => {
+      const depositMsg = document.getElementById("depositMsg");
+      const userId = document.getElementById("userId").value.trim();
+      const amount = Number(document.getElementById("amount").value);
+
+      if (!userId || !amount) {
+        showMsg(depositMsg, "أدخل معرّف المستخدم والمبلغ.");
+        return;
+      }
+
+      try {
+        showMsg(depositMsg, "جاري إضافة الرصيد...");
+        const result = await sbFetch("/rest/v1/rpc/admin_add_balance", {
+          method: "POST",
+          body: JSON.stringify({ p_user_id: userId, p_amount: amount })
+        });
+        showMsg(depositMsg, "تمت الإضافة بنجاح: " + JSON.stringify(result));
+      } catch (err) {
+        showMsg(depositMsg, "تعذر إضافة الرصيد: " + err.message);
+      }
+    });
+
+    async function loadWithdrawals() {
+      const list = document.getElementById("withdrawalsList");
+      list.innerHTML = '<div class="msg">جاري التحميل...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/orders?type=eq.withdraw&status=eq.pending&order=created_at.desc");
+        if (!Array.isArray(rows) || rows.length === 0) {
+          list.innerHTML = '<div class="msg">لا توجد طلبات سحب معلّقة.</div>';
+          return;
+        }
+        list.innerHTML = "";
+        rows.forEach((r) => {
+          const div = document.createElement("div");
+          div.className = "row";
+          div.innerHTML = `
+            <div><strong>المستخدم:</strong> ${r.user_id ?? ""}</div>
+            <div><strong>المبلغ:</strong> ${r.amount ?? ""}</div>
+            <div><strong>المرجع:</strong> ${r.id ?? ""}</div>
+            <div class="row-actions">
+              <button class="approve" type="button" onclick="decideWithdraw('${r.id}', 'completed')">قبول</button>
+              <button class="reject" type="button" onclick="decideWithdraw('${r.id}', 'rejected')">رفض</button>
+            </div>
+          `;
+          list.appendChild(div);
+        });
+      } catch (err) {
+        list.innerHTML = '<div class="msg">خطأ في جلب السحوبات: ' + err.message + '</div>';
+      }
+    }
+
+    window.decideWithdraw = async function (orderId, status) {
+      try {
+        await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId), {
+          method: "PATCH",
+          headers: { "Prefer": "return=representation" },
+          body: JSON.stringify({ status })
+        });
+        await loadWithdrawals();
+      } catch (err) {
+        alert("تعذر تحديث الطلب: " + err.message);
+      }
     };
 
-    window.loadOrders = async () => {
-      const { data, error } = await supabase
-        .from('orders')
-        .select('order_ref, amount, status, created_at')
-        .eq('type', 'withdraw')
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false });
-
-      const box = document.getElementById('ordersList');
-      if (error) return (box.textContent = 'تعذر جلب الطلبات: ' + error.message);
-      if (!data.length) return (box.textContent = 'لا توجد طلبات سحب معلّقة.');
-
-      box.innerHTML = data.map(o => `
-        <div class="row">
-          <div><strong>${o.order_ref}</strong> — ${o.amount}</div>
-          <div>
-            <button class="approve" onclick="approveOrder('${o.order_ref}')">تم السحب</button>
-            <button class="reject" onclick="rejectOrder('${o.order_ref}')">رفض</button>
-          </div>
-        </div>
-      `).join('');
-    };
-
-    window.approveOrder = async (p_order_ref) => {
-      const { error } = await supabase.rpc('admin_approve_withdraw', { p_order_ref });
-      if (error) return setMsg('خطأ في الموافقة: ' + error.message);
-      setMsg('تمت الموافقة على الطلب ' + p_order_ref);
-      loadOrders();
-    };
-
-    window.rejectOrder = async (p_order_ref) => {
-      const { error } = await supabase.rpc('admin_reject_withdraw', { p_order_ref });
-      if (error) return setMsg('خطأ في الرفض: ' + error.message);
-      setMsg('تم رفض الطلب وإرجاع الرصيد: ' + p_order_ref);
-      loadOrders();
-    };
-
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session) showPanel();
+    document.getElementById("refreshBtn").addEventListener("click", loadWithdrawals);
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      accessToken = "";
+      document.getElementById("panelBox").classList.add("hidden");
+      document.getElementById("loginBox").classList.remove("hidden");
+    });
   </script>
 </body>
 </html>
