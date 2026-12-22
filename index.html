@@ -24,16 +24,24 @@
         const OLD_RIP = "92929929292929292828";
         const STORAGE_KEY = "bst_active_vip_stats_v1";
 
-        // غيّر اسم الجدول هنا إذا كان مختلفاً في Supabase (مثلاً: vip_subscriptions أو subscriptions)
         const SUBSCRIPTIONS_TABLES = ["vip_subscriptions", "user_vip_subscriptions", "subscriptions"];
 
         const VIP_CATALOG = {
           VIP1: { label: "VIP 1", price: 100, dailyProfit: 10, days: 30, total30: 300 },
           VIP2: { label: "VIP 2", price: 250, dailyProfit: 25, days: 30, total30: 750 },
-          VIP3: { label: "VIP 3", price: 500, dailyProfit: 50, days: 30, total30: 1500 },
-          VIP4: { label: "VIP 4", price: 1000, dailyProfit: 100, days: 30, total30: 3000 },
+          VIP3: { label: "VIP 3", price: 400, dailyProfit: 40, days: 30, total30: 1200 },
+          VIP4: { label: "VIP 4", price: 750, dailyProfit: 75, days: 30, total30: 2250 },
           VIP5: { label: "VIP 5", price: 2500, dailyProfit: 250, days: 30, total30: 7500 },
           VIP6: { label: "VIP 6", price: 5000, dailyProfit: 500, days: 30, total30: 15000 },
+        };
+
+        const PRICE_TO_PLAN = {
+          100: "VIP1",
+          250: "VIP2",
+          400: "VIP3",
+          750: "VIP4",
+          2500: "VIP5",
+          5000: "VIP6",
         };
 
         let latestRip = "";
@@ -191,23 +199,20 @@
         function detectPlanFromElement(el) {
           if (!el) return null;
           let node = el;
-          for (let depth = 0; depth < 6 && node; depth++) {
-            const buttonsCount = node.querySelectorAll ? node.querySelectorAll("button").length : 0;
+          for (let depth = 0; depth < 8 && node; depth++) {
             const rawText = (node.textContent || "").toUpperCase();
             const matches = Array.from(rawText.matchAll(/\bVIP\s*([1-9])\b/g)).map((m) => "VIP" + m[1]);
             const uniqueMatches = [...new Set(matches)];
 
-            if (uniqueMatches.length === 1 && buttonsCount <= 2) {
+            if (uniqueMatches.length === 1) {
               return uniqueMatches[0];
             }
-            node = node.parentElement;
-          }
 
-          let prev = el.previousElementSibling;
-          while (prev) {
-            const m = (prev.textContent || "").toUpperCase().match(/\bVIP\s*([1-9])\b/);
-            if (m) return "VIP" + m[1];
-            prev = prev.previousElementSibling;
+            const priceMatch = rawText.match(/\b(100|250|400|750|2500|5000)(?:\.00)?\b/);
+            if (priceMatch && PRICE_TO_PLAN[Number(priceMatch[1])] && uniqueMatches.length === 0) {
+              return PRICE_TO_PLAN[Number(priceMatch[1])];
+            }
+            node = node.parentElement;
           }
           return null;
         }
