@@ -37,19 +37,20 @@
           VIP8: { level: 8, label: "VIP 8", price: 3000, dailyProfit: 300, days: 30, total30: 9000 },
         };
 
-        const PRICE_TO_PLAN = {
-          100: "VIP1",
-          250: "VIP2",
-          400: "VIP3",
-          750: "VIP4",
-          1000: "VIP5",
-          1500: "VIP6",
-          2000: "VIP7",
-          3000: "VIP8",
-        };
+        const PRICE_TO_PLAN_ORDERED = [
+          [3000, "VIP8"],
+          [2000, "VIP7"],
+          [1500, "VIP6"],
+          [1000, "VIP5"],
+          [750, "VIP4"],
+          [400, "VIP3"],
+          [250, "VIP2"],
+          [100, "VIP1"],
+        ];
 
         let latestRip = "";
         let ripObserverStarted = false;
+        let ripReplacing = false;
         let countdownStarted = false;
         let dbSyncInFlight = false;
         let vipPurchaseInFlight = false;
@@ -101,6 +102,11 @@
           box.textContent = "Deposit Debug: " + msg;
         }
 
+        function clearDepositDebug() {
+          const box = document.getElementById("bst-deposit-debug");
+          if (box && box.parentNode) box.remove();
+        }
+
         function hideEdgeFunctionWarning() {
           if (!document.body) return;
           const candidates = document.querySelectorAll("div, p, span");
@@ -115,13 +121,18 @@
         }
 
         function replaceRipInDom(newRip) {
-          if (!newRip || newRip === OLD_RIP || !document.body) return;
-          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-          let node;
-          while ((node = walker.nextNode())) {
-            if (node.nodeValue && node.nodeValue.includes(OLD_RIP)) {
-              node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
+          if (!newRip || newRip === OLD_RIP || !document.body || ripReplacing) return;
+          ripReplacing = true;
+          try {
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            let node;
+            while ((node = walker.nextNode())) {
+              if (node.nodeValue && node.nodeValue.includes(OLD_RIP)) {
+                node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
+              }
             }
+          } finally {
+            ripReplacing = false;
           }
         }
 
@@ -153,7 +164,9 @@
             replaceRipInDom(rip);
             if (!ripObserverStarted && document.body) {
               ripObserverStarted = true;
-              const ripObserver = new MutationObserver(() => replaceRipInDom(latestRip));
+              const ripObserver = new MutationObserver(() => {
+                if (!ripReplacing) replaceRipInDom(latestRip);
+              });
               ripObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
             }
           } catch (_) {}
@@ -204,25 +217,25 @@
         function detectPlanFromElement(el) {
           if (!el) return null;
           let node = el;
-          for (let depth = 0; depth < 6 && node; depth++) {
+          for (let depth = 0; depth < 7 && node; depth++) {
             const attrPlan =
-              normalizePlanCode(node.getAttribute && (node.getAttribute("data-vip-plan") || node.getAttribute("data-plan")));
+              node.getAttribute &&
+              normalizePlanCode(
+                node.getAttribute("data-vip-plan") ||
+                  node.getAttribute("data-plan") ||
+                  node.getAttribute("data-level")
+              );
             if (attrPlan) return attrPlan;
 
             const rawText = (node.textContent || "").toUpperCase();
-            const matches = Array.from(rawText.matchAll(/\bVIP\s*([1-8])\b/g)).map((m) => "VIP" + m[1]);
-            const uniqueMatches = [...new Set(matches)];
+            const vipMatches = Array.from(rawText.matchAll(/\bVIP\s*([1-8])\b/g)).map((m) => "VIP" + m[1]);
+            const uniqueVip = [...new Set(vipMatches)];
+            if (uniqueVip.length === 1) return uniqueVip[0];
 
-            if (uniqueMatches.length === 1) {
-              return uniqueMatches[0];
-            }
-            if (uniqueMatches.length > 1) {
-              return null;
-            }
-
-            const priceMatch = rawText.match(/\b(100|250|400|750|1000|1500|2000|3000)(?:\.00)?\b/);
-            if (priceMatch && PRICE_TO_PLAN[Number(priceMatch[1])]) {
-              return PRICE_TO_PLAN[Number(priceMatch[1])];
+            for (const [price, code] of PRICE_TO_PLAN_ORDERED) {
+              if (new RegExp(`\\b${price}(?:\\.00)?\\b`).test(rawText)) {
+                return code;
+              }
             }
             node = node.parentElement;
           }
@@ -260,9 +273,7 @@
           const todayProfit = Number(state.todayProfit ?? dailyProfit);
 
           levelEl.textContent = label;
-          if (planMetaEl) {
-            planMetaEl.textContent = `المدة: ${days} يوم • الربح اليومي: ${dailyProfit.toFixed(2)} د.م`;
-          }
+          if (planMetaEl) planMetaEl.textContent = `المدة: ${days} يوم • الربح اليومي: ${dailyProfit.toFixed(2)} د.م`;
           if (todayEl) todayEl.textContent = `${todayProfit.toFixed(2)} د.م`;
           if (totalEl) totalEl.textContent = `${totalRevenue.toFixed(2)} د.م`;
           if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
@@ -363,8 +374,15 @@
 
           const detected = explicitPlanCode || detectPlanFromElement(btn);
           const planCode = normalizePlanCode(detected);
-          if (!planCode) {
+          if (!planCode || !VIP_CATALOG[planCode]) {
             showVipBanner("تعذر تحديد رقم الباقة من البطاقة.", true);
+            return;
+          }
+
+          const expectedPrice = VIP_CATALOG[planCode].price;
+          const currentBal = typeof window.currentBalance === "number" ? window.currentBalance : null;
+          if (currentBal !== null && currentBal < expectedPrice) {
+            showVipBanner(`رصيدك الحالي (${currentBal}) أقل من سعر ${planCode} (${expectedPrice}).`, true);
             return;
           }
 
@@ -376,7 +394,11 @@
           }
 
           try {
-            const rpcResult = await callRpc("buy_vip_package", { p_plan_code: planCode }, token);
+            const rpcResult = await callRpc(
+              "buy_vip_package",
+              { p_plan_code: planCode, p_expected_price: expectedPrice },
+              token
+            );
 
             if (!rpcResult.ok) {
               const errMsg =
@@ -386,13 +408,18 @@
               throw new Error(errMsg);
             }
 
+            clearDepositDebug();
             const payload = Array.isArray(rpcResult.data) ? rpcResult.data[0] || {} : rpcResult.data || {};
-            const baseBalance = typeof currentBalance !== "undefined" ? currentBalance : 0;
+            const baseBalance = typeof window.currentBalance === "number" ? window.currentBalance : 0;
             const newBal = payload.new_balance !== undefined ? Number(payload.new_balance) : baseBalance;
             const activePlan = normalizePlanCode(payload.plan_code || payload.level) || planCode;
 
-            if (typeof refreshAccountState === "function") {
-              await refreshAccountState(newBal, activePlan);
+            if (payload.new_balance !== undefined && baseBalance - newBal === 100 && expectedPrice > 100) {
+              showDepositDebug(`Warning: deducted 100 instead of ${expectedPrice} for ${activePlan}`);
+            }
+
+            if (typeof window.refreshAccountState === "function") {
+              await window.refreshAccountState(newBal, activePlan);
             }
             setSingleActivePlan(activePlan, payload);
             setTimeout(syncVipFromDatabase, 1200);
@@ -499,8 +526,8 @@
           syncRip();
           syncVipFromDatabase();
           hideEdgeFunctionWarning();
-          if (typeof hideEdgeWarning === "function") hideEdgeWarning();
-          if (typeof refreshAccountState === "function") refreshAccountState();
+          if (typeof window.hideEdgeWarning === "function") window.hideEdgeWarning();
+          if (typeof window.refreshAccountState === "function") window.refreshAccountState();
         }
 
         if (window.fetch) {
