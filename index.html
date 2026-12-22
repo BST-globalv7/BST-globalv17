@@ -98,94 +98,183 @@
           }
         }
 
-        function renderBankCardsHtml(mode) {
+        function bankLogoSvg(key) {
+          if (key === "wafa") {
+            return `<svg width="42" height="22" viewBox="0 0 64 32" fill="none" style="margin:0 auto 4px;display:block;"><path d="M6 25L18 8L28 23L38 8L56 25" stroke="#f7c948" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+          }
+          if (key === "cih") {
+            return `<svg width="36" height="22" viewBox="0 0 48 28" fill="none" style="margin:0 auto 4px;display:block;"><path d="M10 9C16 4 30 4 36 9L24 16L10 9Z" fill="#f7c948"/><path d="M12 22C19 17 31 17 38 22" stroke="#f7c948" stroke-width="4.5" stroke-linecap="round"/></svg>`;
+          }
+          return `<svg width="36" height="22" viewBox="0 0 48 28" fill="none" style="margin:0 auto 4px;display:block;"><circle cx="24" cy="7" r="3.5" fill="#f7c948"/><path d="M12 14L24 20L36 14" stroke="#f7c948" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11V24" stroke="#f7c948" stroke-width="4" stroke-linecap="round"/></svg>`;
+        }
+
+        function renderBankGridHtml(mode) {
           const activeKey = mode === "withdraw" ? selectedWithdrawBank : selectedDepositBank;
-          return BANKS.map((b) => {
-            const rib = RIB_MAP[b.key] || "غير محدد بعد";
+          const ordered = [
+            BANKS.find((b) => b.key === "wafa"),
+            BANKS.find((b) => b.key === "cih"),
+            BANKS.find((b) => b.key === "barid"),
+          ].filter(Boolean);
+          return ordered.map((b) => {
             const active = b.key === activeKey;
+            const sub = b.key === "wafa" ? "Attijariwafa bank" : b.key === "cih" ? "CIH" : "BARID BANK";
             return `
-              <div data-bank-card="${mode}-${b.key}" style="background:${active ? "#1f1a0e" : "#111216"};border:1px solid ${active ? "#e6c45d" : "#2a2d36"};border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
-                <div style="min-width:0;">
-                  <div style="font-size:13px;font-weight:700;color:${active ? "#f7c948" : "#F5F1E6"};">${b.label}</div>
-                  <div style="font-size:12px;color:#cbd5e1;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${rib}</div>
-                </div>
-                <button type="button" data-copy-bank="${b.key}" style="flex-shrink:0;padding:6px 10px;border-radius:8px;border:0;background:#283144;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">نسخ</button>
-              </div>
+              <button type="button" data-select-bank="${mode}:${b.key}" style="background:${active ? "#211a0a" : "#12110e"};border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.28)"};border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;color:#F5F1E6;box-shadow:${active ? "0 0 0 1px rgba(247,201,72,0.35)" : "none"};">
+                ${bankLogoSvg(b.key)}
+                <div style="font-size:10px;color:#d6c79c;letter-spacing:0.2px;">${sub}</div>
+                <div style="font-size:12px;font-weight:700;color:${active ? "#f7c948" : "#F5F1E6"};margin-top:2px;">${b.label}</div>
+              </button>
             `;
           }).join("");
+        }
+
+        function renderSelectedPaymentBox(mode) {
+          const activeKey = mode === "withdraw" ? selectedWithdrawBank : selectedDepositBank;
+          const bank = BANKS.find((b) => b.key === activeKey) || BANKS[0];
+          const rib = RIB_MAP[bank.key] || "غير محدد بعد";
+          const title = mode === "withdraw"
+            ? `البنك المختار للسحب - ${bank.label}`
+            : `تحويل بنكي - ${bank.label}`;
+          const ribLabel = mode === "withdraw"
+            ? `حساب السحب (${bank.label}):`
+            : `رقم RIB للدفع (${bank.label}):`;
+          return `
+            <div style="background:#17130a;border:1px solid rgba(212,175,55,0.35);border-radius:16px;padding:12px;display:grid;gap:10px;">
+              <div style="text-align:center;font-size:15px;font-weight:700;color:#f7c948;">${title}</div>
+              <div id="bst-${mode}-banks-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                ${renderBankGridHtml(mode)}
+              </div>
+              <div style="background:#1c1609;border:1px solid rgba(212,175,55,0.32);border-radius:12px;padding:10px 12px;font-size:12px;color:#f7c948;text-align:center;">
+                قم بتحويل الأموال في غضون 09:56 دقيقة قبل إنشاء طلب باستخدام تفاصيل الدفع المقدمة أدناه.
+              </div>
+              <div style="background:#110f0b;border:1px solid rgba(212,175,55,0.3);border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <button type="button" data-copy-active="${mode}" style="flex-shrink:0;padding:8px 14px;border-radius:10px;border:1px solid rgba(247,201,72,0.5);background:#241c0b;color:#f7c948;font-size:12px;font-weight:700;cursor:pointer;">نسخ</button>
+                <div style="min-width:0;text-align:left;">
+                  <div style="font-size:11px;color:#d6c79c;text-align:right;">${ribLabel}</div>
+                  <div style="font-size:14px;font-weight:700;color:#f7c948;direction:ltr;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${rib}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        function fillDepositFormBank(bankObj, ribValue) {
+          if (!ribValue) return;
+          const inputs = Array.from(document.querySelectorAll("input, textarea"));
+          inputs.forEach((inp) => {
+            const ph = (inp.getAttribute("placeholder") || "").toLowerCase();
+            const lbl = (inp.getAttribute("aria-label") || "").toLowerCase();
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+            if (ph.includes("rib") || lbl.includes("rib") || ph.includes("حساب")) {
+              if (setter) setter.call(inp, ribValue);
+              else inp.value = ribValue;
+              inp.dispatchEvent(new Event("input", { bubbles: true }));
+              inp.dispatchEvent(new Event("change", { bubbles: true }));
+            } else if (ph.includes("بنك") || lbl.includes("بنك") || ph.includes("bank")) {
+              if (setter) setter.call(inp, bankObj.label);
+              else inp.value = bankObj.label;
+              inp.dispatchEvent(new Event("input", { bubbles: true }));
+              inp.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+          });
+        }
+
+        function syncBankUiInDom() {
+          const depBox = document.getElementById("bst-deposit-banks-box");
+          if (depBox) depBox.innerHTML = renderSelectedPaymentBox("deposit");
+          const witBox = document.getElementById("bst-withdraw-banks-box");
+          if (witBox) witBox.innerHTML = renderSelectedPaymentBox("withdraw");
         }
 
         function mountBankSections() {
           removeFloatingSwitcher();
           if (!document.body) return;
-          const bodyText = document.body.innerText || "";
-          const isWithdrawView = bodyText.includes("سحب الأموال") && !bodyText.includes("رقم RIB للدفع");
 
-          if (!isWithdrawView && !document.getElementById("bst-deposit-banks-box")) {
-            const ribBlock = Array.from(document.querySelectorAll("div, p, span")).find((el) =>
-              (el.textContent || "").includes("رقم RIB للدفع")
-            );
-            const anchor = ribBlock?.closest("section, article, [class*='rounded']") || document.querySelector("#root");
+          const bodyText = document.body.innerText || "";
+          const isLoadingScreen = bodyText.includes("BST GLOBAL") && !bodyText.includes("رقم RIB للدفع") && !bodyText.includes("إيداع");
+          const ribBlock = Array.from(document.querySelectorAll("div, p, span, label")).find((el) => {
+            const t = (el.textContent || "").trim();
+            return t.includes("رقم RIB للدفع") || t.includes("RIB للدفع");
+          });
+          const isDepositView = Boolean(ribBlock) && !isLoadingScreen;
+          const isWithdrawView = bodyText.includes("سحب الأموال") && !isDepositView && !isLoadingScreen;
+
+          const existingDep = document.getElementById("bst-deposit-banks-box");
+          const existingWit = document.getElementById("bst-withdraw-banks-box");
+          if (!isDepositView && existingDep) existingDep.remove();
+          if (!isWithdrawView && existingWit) existingWit.remove();
+
+          if (isDepositView && !document.getElementById("bst-deposit-banks-box")) {
+            const anchor = ribBlock.closest("section, article, [class*='rounded'], form") || ribBlock.parentElement;
             if (anchor && anchor.parentElement) {
               const box = document.createElement("div");
               box.id = "bst-deposit-banks-box";
-              box.style.cssText = "background:#141311;border:1px solid rgba(212,175,55,0.3);border-radius:16px;padding:12px;margin:12px 0;display:grid;gap:8px;";
-              box.innerHTML = `<div style="font-size:13px;font-weight:700;color:#e6c45d;">حسابات التحويل البنكي (3 بنوك)</div><div id="bst-deposit-banks-list" style="display:grid;gap:8px;">${renderBankCardsHtml("deposit")}</div>`;
+              box.style.cssText = "margin:10px 0;";
+              box.innerHTML = renderSelectedPaymentBox("deposit");
               anchor.parentElement.insertBefore(box, anchor.nextSibling);
               box.addEventListener("click", (ev) => {
-                const copyBtn = ev.target.closest("[data-copy-bank]");
-                const card = ev.target.closest("[data-bank-card]");
+                const copyBtn = ev.target.closest("[data-copy-active]");
                 if (copyBtn) {
                   ev.stopPropagation();
-                  const k = copyBtn.getAttribute("data-copy-bank");
-                  copyText(RIB_MAP[k] || "", copyBtn);
+                  const bank = BANKS.find((b) => b.key === selectedDepositBank) || BANKS[0];
+                  copyText(RIB_MAP[bank.key] || "", copyBtn);
                   return;
                 }
-                if (card) {
-                  const k = card.getAttribute("data-bank-card").replace("deposit-", "");
-                  selectedDepositBank = k;
-                  const listEl = document.getElementById("bst-deposit-banks-list");
-                  if (listEl) listEl.innerHTML = renderBankCardsHtml("deposit");
+                const selBtn = ev.target.closest("[data-select-bank]");
+                if (selBtn) {
+                  const raw = selBtn.getAttribute("data-select-bank") || "";
+                  const k = raw.replace("deposit:", "");
+                  if (RIB_MAP[k] !== undefined) {
+                    selectedDepositBank = k;
+                    const bank = BANKS.find((b) => b.key === k) || BANKS[0];
+                    if (RIB_MAP[k]) {
+                      latestRip = RIB_MAP[k];
+                      replaceRipInDom(RIB_MAP[k]);
+                      fillDepositFormBank(bank, RIB_MAP[k]);
+                    }
+                    syncBankUiInDom();
+                  }
                 }
               });
             }
           }
 
           if (isWithdrawView && !document.getElementById("bst-withdraw-banks-box")) {
-            const root = document.getElementById("root");
-            if (root) {
+            const withdrawAnchor =
+              Array.from(document.querySelectorAll("form, section, article, [class*='rounded']")).find((el) =>
+                (el.textContent || "").includes("سحب الأموال")
+              ) || document.querySelector("#root > div");
+            if (withdrawAnchor && withdrawAnchor.parentElement) {
               const box = document.createElement("div");
               box.id = "bst-withdraw-banks-box";
-              box.style.cssText = "background:#141311;border:1px solid rgba(212,175,55,0.3);border-radius:16px;padding:12px;margin:12px 0;display:grid;gap:8px;";
-              box.innerHTML = `<div style="font-size:13px;font-weight:700;color:#e6c45d;">اختر البنك للسحب (3 بنوك)</div><div id="bst-withdraw-banks-list" style="display:grid;gap:8px;">${renderBankCardsHtml("withdraw")}</div>`;
-              root.prepend(box);
+              box.style.cssText = "margin:10px 0;";
+              box.innerHTML = renderSelectedPaymentBox("withdraw");
+              withdrawAnchor.prepend(box);
               box.addEventListener("click", (ev) => {
-                const copyBtn = ev.target.closest("[data-copy-bank]");
-                const card = ev.target.closest("[data-bank-card]");
+                const copyBtn = ev.target.closest("[data-copy-active]");
                 if (copyBtn) {
                   ev.stopPropagation();
-                  const k = copyBtn.getAttribute("data-copy-bank");
-                  copyText(RIB_MAP[k] || "", copyBtn);
+                  const bank = BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
+                  copyText(RIB_MAP[bank.key] || "", copyBtn);
                   return;
                 }
-                if (card) {
-                  const k = card.getAttribute("data-bank-card").replace("withdraw-", "");
-                  selectedWithdrawBank = k;
-                  const listEl = document.getElementById("bst-withdraw-banks-list");
-                  if (listEl) listEl.innerHTML = renderBankCardsHtml("withdraw");
-                  if (RIB_MAP[k]) fillWithdrawInput(RIB_MAP[k]);
+                const selBtn = ev.target.closest("[data-select-bank]");
+                if (selBtn) {
+                  const raw = selBtn.getAttribute("data-select-bank") || "";
+                  const k = raw.replace("withdraw:", "");
+                  if (RIB_MAP[k] !== undefined) {
+                    selectedWithdrawBank = k;
+                    if (RIB_MAP[k]) fillWithdrawInput(RIB_MAP[k]);
+                    syncBankUiInDom();
+                  }
                 }
               });
             }
           }
 
-          const depList = document.getElementById("bst-deposit-banks-list");
-          if (depList) depList.innerHTML = renderBankCardsHtml("deposit");
-          const witList = document.getElementById("bst-withdraw-banks-list");
-          if (witList) witList.innerHTML = renderBankCardsHtml("withdraw");
+          syncBankUiInDom();
         }
-
-        const origFetch = window.fetch.bind(window);
+                const origFetch = window.fetch.bind(window);
         window.fetch = async function (input, init) {
           try {
             const url = typeof input === "string" ? input : input?.url || "";
@@ -244,7 +333,7 @@
             box = document.createElement("div");
             box.id = "bst-deposit-debug";
             box.style.cssText =
-                            "position:fixed;bottom:76px;left:12px;right:12px;z-index:99999;background:#2a1215;color:#ffd6d6;border:1px solid #ff6b6b;border-radius:12px;padding:10px 12px;font-size:12px;direction:ltr;text-align:left;word-break:break-word;";
+              "position:fixed;bottom:76px;left:12px;right:12px;z-index:99999;background:#2a1215;color:#ffd6d6;border:1px solid #ff6b6b;border-radius:12px;padding:10px 12px;font-size:12px;direction:ltr;text-align:left;word-break:break-word;";
             document.body.appendChild(box);
           }
           box.textContent = "Deposit Debug: " + msg;
@@ -460,7 +549,7 @@
           const label = catalog.label || code;
           const price = Number(state.price ?? catalog.price ?? 0);
           const dailyProfit = Number(state.dailyProfit ?? catalog.dailyProfit ?? 0);
-          const days = Number(state.days ?? catalog.days ?? 30);
+                    const days = Number(state.days ?? catalog.days ?? 30);
           const totalRevenue = Number(state.totalRevenue ?? catalog.total30 ?? dailyProfit * days);
           const todayProfit = Number(state.todayProfit ?? dailyProfit);
 
@@ -490,7 +579,7 @@
               serverData && serverData.total_revenue !== undefined
                 ? Number(serverData.total_revenue)
                 : catalog.total30,
-                        updatedAt: Date.now(),
+            updatedAt: Date.now(),
           };
 
           window.currentVipPlan = state.label;
