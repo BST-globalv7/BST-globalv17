@@ -82,20 +82,8 @@
         }
 
         function fillWithdrawInput(ribValue) {
-          if (!ribValue) return;
-          const inputs = Array.from(document.querySelectorAll("input"));
-          const ribInput = inputs.find((inp) => {
-            const ph = (inp.getAttribute("placeholder") || "").toLowerCase();
-            const lbl = (inp.getAttribute("aria-label") || "").toLowerCase();
-            return ph.includes("rib") || ph.includes("حساب") || lbl.includes("rib") || lbl.includes("حساب");
-          });
-          if (ribInput) {
-            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
-            if (setter) setter.call(ribInput, ribValue);
-            else ribInput.value = ribValue;
-            ribInput.dispatchEvent(new Event("input", { bubbles: true }));
-            ribInput.dispatchEvent(new Event("change", { bubbles: true }));
-          }
+          // لا نكتب RIB المنصة في خانة حساب اللاعب حتى لا يتكرر أو يسبب خطأ تحقق
+          return;
         }
 
         function bankLogoSvg(key) {
@@ -148,18 +136,13 @@
         }
 
         function fillDepositFormBank(bankObj, ribValue) {
-          if (!ribValue) return;
+          if (!bankObj) return;
           const inputs = Array.from(document.querySelectorAll("input, textarea"));
           inputs.forEach((inp) => {
             const ph = (inp.getAttribute("placeholder") || "").toLowerCase();
             const lbl = (inp.getAttribute("aria-label") || "").toLowerCase();
             const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
-            if (ph.includes("rib") || lbl.includes("rib") || ph.includes("حساب")) {
-              if (setter) setter.call(inp, ribValue);
-              else inp.value = ribValue;
-              inp.dispatchEvent(new Event("input", { bubbles: true }));
-              inp.dispatchEvent(new Event("change", { bubbles: true }));
-            } else if (ph.includes("بنك") || lbl.includes("بنك") || ph.includes("bank")) {
+            if (ph.includes("بنك") || lbl.includes("بنك") || ph.includes("bank")) {
               if (setter) setter.call(inp, bankObj.label);
               else inp.value = bankObj.label;
               inp.dispatchEvent(new Event("input", { bubbles: true }));
@@ -171,9 +154,7 @@
         function applyBankFormTextsInDom(bankObj, ribValue) {
           if (!document.body || !bankObj) return;
           const label = bankObj.label;
-          const ribText = ribValue || "غير محدد بعد";
 
-          // Update text nodes in deposit form that mention CIH Bank or old RIB
           const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           const nodes = [];
           let n;
@@ -207,7 +188,6 @@
             ripReplacing = false;
           }
 
-          // Update RIB display boxes next to "نسخ" button without hijacking React click handlers
           const copyBtns = Array.from(document.querySelectorAll("button")).filter((b) => (b.textContent || "").trim() === "نسخ");
           copyBtns.forEach((btn) => {
             if (btn.closest("#bst-bank-info-modal, #bst-deposit-banks-box, #bst-withdraw-banks-box")) return;
@@ -261,7 +241,7 @@
                 <button type="button" id="bst-close-bank-modal" style="background:#1c170d;border:1px solid rgba(247,201,72,0.45);color:#f7c948;border-radius:10px;padding:4px 12px;font-size:13px;font-weight:700;cursor:pointer;">إغلاق</button>
               </div>
               <div style="background:#1d1608;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px 12px;font-size:12px;color:#f7c948;text-align:center;">
-                قم بتحويل الأموال في غضون 09:30 دقيقة قبل إنشاء طلب باستخدام تفاصيل الدفع الخاصة بـ ${bank.label}.
+                قم بتحويل الأموال في غضون 10:00 دقيقة قبل إنشاء طلب باستخدام تفاصيل الدفع الخاصة بـ ${bank.label}.
               </div>
               <div style="background:#15120c;border:1px solid rgba(247,201,72,0.35);border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
                 <button type="button" id="bst-modal-copy-rib" style="flex-shrink:0;padding:8px 14px;border-radius:10px;border:1px solid rgba(247,201,72,0.6);background:#241c0b;color:#f7c948;font-size:12px;font-weight:700;cursor:pointer;">نسخ</button>
@@ -272,7 +252,7 @@
               </div>
               <div style="background:#15120c;border:1px solid rgba(247,201,72,0.25);border-radius:14px;padding:12px;display:grid;gap:6px;font-size:12px;color:#e7dfc8;">
                 <div style="display:flex;justify-content:space-between;"><span>البنك:</span><strong style="color:#f7c948;">${bank.label}</strong></div>
-                <div style="display:flex;justify-content:space-between;"><span>الحد الأدنى / الأقصى:</span><strong>100.00 / 50,000.00 د.م</strong></div>
+                <div style="display:flex;justify-content:space-between;"><span>الحد الأدنى / الأقصى:</span><strong>100 / 50000 د.م</strong></div>
                 <div style="display:flex;justify-content:space-between;"><span>ملاحظة:</span><span>أرفق صورة الوصل ورمز العملية في النموذج</span></div>
               </div>
               <button type="button" id="bst-confirm-bank-modal" style="width:100%;padding:11px;border-radius:12px;border:0;background:#e6c45d;color:#111;font-size:14px;font-weight:700;cursor:pointer;">تأكيد اختيار ${bank.label} والانتقال للنموذج</button>
@@ -300,7 +280,7 @@
                 latestRip = realRib;
                 replaceRipInDom(realRib);
                 fillDepositFormBank(bank, realRib);
-              }
+                       }
               applyBankFormTextsInDom(bank, realRib);
             }
             syncBankUiInDom();
@@ -337,7 +317,8 @@
             }
           }
         }
-                function findDepositTopAnchor() {
+
+        function findDepositTopAnchor() {
           const candidates = Array.from(document.querySelectorAll("div, section, article, form"));
           const depositHeading = candidates.find((el) => {
             const txt = (el.textContent || "").trim();
@@ -455,9 +436,8 @@
                 parsed.bank_key = bankObj.key;
                 parsed.bank_name = bankObj.label;
                 parsed.payment_method = bankObj.label;
-                if (ribVal) {
-                  parsed.bank_rib = ribVal;
-                  if (isWithdraw && !parsed.rib) parsed.rib = ribVal;
+                if (ribVal && isWithdraw && !parsed.rib) {
+                  parsed.rib = ribVal;
                 }
                 init = { ...init, body: JSON.stringify(parsed) };
               }
@@ -643,7 +623,7 @@
                   const t = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
                   return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card");
                 });
-                if (onlyOurs) return;
+                       if (onlyOurs) return;
                 clearTimeout(mountTimer);
                 mountTimer = setTimeout(() => {
                   removeFloatingSwitcher();
@@ -677,7 +657,7 @@
           if (code === null || code === undefined) return null;
           if (typeof code === "number" && VIP_CATALOG["VIP" + code]) return "VIP" + code;
           const clean = String(code).toUpperCase().replace(/[^A-Z0-9]/g, "");
-                    if (VIP_CATALOG[clean]) return clean;
+          if (VIP_CATALOG[clean]) return clean;
           const match = clean.match(/^(?:VIP)?([1-8])$/);
           return match ? "VIP" + match[1] : null;
         }
