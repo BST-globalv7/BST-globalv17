@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261222-vip1-8"></script>
+    <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261222-vip-fix2"></script>
     <link rel="stylesheet" crossorigin href="./index-Cu22Gafu.css" />
   </head>
   <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
@@ -37,9 +37,43 @@
           VIP8: { level: 8, label: "VIP 8", price: 3000, dailyProfit: 300, days: 30, total30: 9000 },
         };
 
+        const CARD_TEXT_REPLACEMENTS = [
+          ["100.00 د.م", "200.00 د.م"],
+          ["10.00 د.م", "20.00 د.م"],
+          ["300.00 د.م", "600.00 د.م"],
+          ["250.00 د.م", "500.00 د.م"],
+          ["25.00 د.م", "50.00 د.م"],
+          ["750.00 د.م", "1,500.00 د.م"],
+          ["400.00 د.م", "1,000.00 د.م"],
+          ["40.00 د.م", "100.00 د.م"],
+          ["1,200.00 د.م", "3,000.00 د.م"],
+          ["1200.00 د.م", "3,000.00 د.م"],
+          ["750.00 د.م", "2,500.00 د.م"],
+          ["75.00 د.م", "250.00 د.م"],
+          ["2,250.00 د.م", "7,500.00 د.م"],
+          ["2250.00 د.م", "7,500.00 د.م"],
+          ["1,000.00 د.م", "5,000.00 د.م"],
+          ["1000.00 د.م", "5,000.00 د.م"],
+          ["100.00 د.م", "500.00 د.م"],
+          ["3,000.00 د.م", "15,000.00 د.م"],
+          ["3000.00 د.م", "15,000.00 د.م"],
+          ["1,500.00 د.م", "10,000.00 د.م"],
+          ["1500.00 د.م", "10,000.00 د.م"],
+          ["150.00 د.م", "1,000.00 د.م"],
+          ["4,500.00 د.م", "30,000.00 د.م"],
+          ["4500.00 د.م", "30,000.00 د.م"],
+          ["2,000.00 د.م", "25,000.00 د.م"],
+          ["2000.00 د.م", "25,000.00 د.م"],
+          ["200.00 د.م", "2,500.00 د.م"],
+          ["6,000.00 د.م", "75,000.00 د.م"],
+          ["6000.00 د.م", "75,000.00 د.م"],
+        ];
+
         let latestRip = "";
         let ripObserverStarted = false;
         let ripReplacing = false;
+        let displayObserverStarted = false;
+        let displayReplacing = false;
         let countdownStarted = false;
         let dbSyncInFlight = false;
         let vipPurchaseInFlight = false;
@@ -108,6 +142,36 @@
               el.style.display = "none";
             }
           });
+        }
+
+        function applyCatalogDisplayOverrides() {
+          if (!document.body || displayReplacing) return;
+          displayReplacing = true;
+          try {
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            let node;
+            while ((node = walker.nextNode())) {
+              const parentEl = node.parentElement;
+              if (parentEl && parentEl.closest("#bst-stats-card, #bst-vip-banner, #bst-deposit-debug")) continue;
+              const val = node.nodeValue;
+              if (!val) continue;
+              for (const [from, to] of CARD_TEXT_REPLACEMENTS) {
+                if (val.includes(from)) {
+                  node.nodeValue = val.split(from).join(to);
+                  break;
+                }
+              }
+            }
+          } finally {
+            displayReplacing = false;
+          }
+          if (!displayObserverStarted && document.body) {
+            displayObserverStarted = true;
+            const displayObserver = new MutationObserver(() => {
+              if (!displayReplacing) applyCatalogDisplayOverrides();
+            });
+            displayObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+          }
         }
 
         function replaceRipInDom(newRip) {
@@ -425,6 +489,7 @@
         function mountStatsOnce() {
           if (!document.body) return;
           hideEdgeFunctionWarning();
+          applyCatalogDisplayOverrides();
           if (document.getElementById("bst-stats-card")) {
             renderStatsValues();
             return;
@@ -488,6 +553,7 @@
           syncRip();
           syncVipFromDatabase(true);
           hideEdgeFunctionWarning();
+          applyCatalogDisplayOverrides();
           if (typeof window.hideEdgeWarning === "function") window.hideEdgeWarning();
         }
 
