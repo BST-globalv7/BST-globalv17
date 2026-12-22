@@ -1,572 +1,609 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BST global</title>
-    <meta name="description" content="منصة BST global آمنة وخاصة للعمليات وإدارة الحسابات وتسهيل الدخول والرفع للعمل اليومي والرقمي." />
-    <meta property="og:title" content="BST global" />
-    <meta property="og:description" content="منصة BST global للعمل الآمن والخاصة لإدارة الحسابات وتسهيل الدخول والرفع." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261222-vip-fix4"></script>
-    <link rel="stylesheet" crossorigin href="./index-Cu22Gafu.css" />
-  </head>
-  <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
-    <div id="root"></div>
-    <script>
-      (function () {
-        const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
-        const SUPABASE_ANON_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
-        const OLD_RIP = "92929929292929292828";
-        const STORAGE_KEY = "bst_active_vip_stats_v1";
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة الإدارة - BST</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 20px; background: #0d1017; color: #eef2f7; }
+    .box { max-width: 680px; margin: 0 auto; background: #161b26; border: 1px solid #283144; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    h2 { margin: 0 0 14px; font-size: 19px; color: #f7c948; }
+    label { display: block; margin: 10px 0 6px; font-size: 14px; color: #c7d1e0; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #323d54; background: #0e131c; color: #fff; font-size: 15px; }
+    button { width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 10px; background: #f7c948; color: #111; font-weight: 700; font-size: 15px; cursor: pointer; }
+    button.secondary { background: #283144; color: #fff; margin-top: 8px; }
+    .msg { margin-top: 12px; padding: 12px; border-radius: 10px; background: #111622; border: 1px solid #2c374d; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+    .hidden { display: none; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    .stat-card { border: 1px solid #283144; border-radius: 10px; padding: 12px; background: #111622; }
+    .stat-label { font-size: 12px; color: #9fb0c7; }
+    .stat-value { margin-top: 6px; font-size: 18px; font-weight: 700; color: #f7c948; }
+    .stat-sub { margin-top: 4px; font-size: 12px; color: #c7d1e0; }
+    .vip-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    .vip-table th, .vip-table td { border: 1px solid #283144; padding: 10px; text-align: right; }
+    .vip-table th { background: #111622; color: #f7c948; }
+    .row { border: 1px solid #283144; border-radius: 10px; padding: 12px; margin-top: 10px; background: #111622; }
+    .row div { margin-top: 4px; font-size: 14px; word-break: break-word; }
+    .row-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .row-actions button { margin-top: 0; padding: 9px; font-size: 13px; }
+    .approve { background: #22c55e; color: #07130b; }
+    .reject { background: #ef4444; color: #fff; }
+    .badge-ok { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.16); color: #4ade80; font-size: 12px; font-weight: 700; }
+    a.receipt-link { color: #f7c948; text-decoration: underline; }
+    .highlight-rib {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+    .highlight-tx {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(251, 146, 60, 0.16);
+      border: 1px solid rgba(251, 146, 60, 0.45);
+      color: #fdba74;
+      font-weight: 700;
+    }
+    @media (max-width: 600px) { .stats-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
 
-        const SUBSCRIPTIONS_TABLES = ["vip_subscriptions", "user_vip_subscriptions", "subscriptions"];
+  <div id="loginBox" class="box">
+    <h2>تسجيل دخول الإدارة</h2>
+    <label for="email">البريد الإلكتروني للإدارة</label>
+    <input id="email" type="email" autocomplete="username" placeholder="admin@example.com" />
+    <label for="password">كلمة المرور</label>
+    <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+    <button id="loginBtn" type="button">دخول</button>
+    <div id="loginMsg" class="msg hidden"></div>
+  </div>
 
-        const VIP_CATALOG = {
-          VIP1: { level: 1, label: "VIP 1", price: 200, dailyProfit: 20, days: 30, total30: 600 },
-          VIP2: { level: 2, label: "VIP 2", price: 500, dailyProfit: 50, days: 30, total30: 1500 },
-          VIP3: { level: 3, label: "VIP 3", price: 1000, dailyProfit: 100, days: 30, total30: 3000 },
-          VIP4: { level: 4, label: "VIP 4", price: 2500, dailyProfit: 250, days: 30, total30: 7500 },
-          VIP5: { level: 5, label: "VIP 5", price: 5000, dailyProfit: 500, days: 30, total30: 15000 },
-          VIP6: { level: 6, label: "VIP 6", price: 10000, dailyProfit: 1000, days: 30, total30: 30000 },
-          VIP7: { level: 7, label: "VIP 7", price: 25000, dailyProfit: 2500, days: 30, total30: 75000 },
-          VIP8: { level: 8, label: "VIP 8", price: 30000, dailyProfit: 3000, days: 30, total30: 90000 },
-        };
+  <div id="panelBox" class="hidden">
+    <div class="box">
+      <h2>إعدادات الحسابات / الريب (CIH - بريد البنك - التجاري وفا بنك)</h2>
+      <label for="ribCihInput">CIH (الحساب الأساسي الظاهر للمستخدمين)</label>
+      <input id="ribCihInput" type="text" dir="ltr" placeholder="92929929292929292828" maxlength="40" />
 
-        const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
+      <label for="ribBaridInput">بريد البنك</label>
+      <input id="ribBaridInput" type="text" dir="ltr" placeholder="أدخل رقم حساب / RIB بريد البنك" maxlength="40" />
 
-        let latestRip = "";
-        let ripObserverStarted = false;
-        let ripReplacing = false;
-        let displayObserverStarted = false;
-        let displayReplacing = false;
-        let countdownStarted = false;
-        let dbSyncInFlight = false;
-        let vipPurchaseInFlight = false;
-        let lastPurchaseAt = 0;
-        let activeRequestSeq = 0;
+      <label for="ribWafaInput">التجاري وفا بنك</label>
+      <input id="ribWafaInput" type="text" dir="ltr" placeholder="أدخل رقم حساب / RIB التجاري وفا بنك" maxlength="40" />
 
-        function captureInviteCode() {
-          try {
-            const match = window.location.href.match(/[?&]invite=([0-9A-Za-z_-]+)/);
-            if (match && match[1]) {
-              localStorage.setItem("bst_referral_code", match[1]);
-              return match[1];
-            }
-            return localStorage.getItem("bst_referral_code") || null;
-          } catch (_) {
-            return null;
-          }
+      <button id="saveRibsBtn" type="button">حفظ جميع الحسابات</button>
+      <button id="refreshRibsBtn" class="secondary" type="button">تحديث الحسابات الحالية</button>
+      <div id="ribsMsg" class="msg hidden"></div>
+    </div>
+
+    <div class="box">
+      <h2>ملخص الطلبات المقبولة</h2>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">مجموع الإيداعات المقبولة</div>
+          <div id="totalDepositsSum" class="stat-value">0</div>
+          <div id="totalDepositsCount" class="stat-sub">0 طلب</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">مجموع السحوبات المقبولة</div>
+          <div id="totalWithdrawalsSum" class="stat-value">0</div>
+          <div id="totalWithdrawalsCount" class="stat-sub">0 طلب</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">الفرق (إيداع - سحب)</div>
+          <div id="netApprovedSum" class="stat-value">0</div>
+          <div class="stat-sub">من الطلبات المقبولة</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>إحصاءات الباقات VIP</h2>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">إجمالي المشتركين (مميزون)</div>
+          <div id="vipTotalUsers" class="stat-value">0</div>
+          <div class="stat-sub">عبر جميع الباقات</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">الاشتراكات النشطة</div>
+          <div id="vipTotalActive" class="stat-value">0</div>
+          <div class="stat-sub">حالة active</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">مجموع مبالغ الباقات</div>
+          <div id="vipTotalAmount" class="stat-value">0</div>
+          <div class="stat-sub">إجمالي الاشتراكات</div>
+        </div>
+      </div>
+      <button id="refreshVipStatsBtn" class="secondary" type="button">تحديث إحصاءات الباقات</button>
+      <div id="vipStatsTableWrap"></div>
+    </div>
+
+    <div class="box">
+      <h2>إضافة رصيد</h2>
+      <label for="userId">البريد الإلكتروني أو معرّف المستخدم (Email / UUID)</label>
+      <input id="userId" type="text" placeholder="player@example.com أو UUID" />
+      <label for="amount">المبلغ</label>
+      <input id="amount" type="number" step="0.01" placeholder="500" />
+      <button id="depositBtn" type="button">إضافة رصيد</button>
+      <div id="depositMsg" class="msg hidden"></div>
+    </div>
+
+    <div class="box">
+      <h2>طلبات السحب المعلّقة</h2>
+      <button id="refreshBtn" class="secondary" type="button">تحديث القائمة</button>
+      <div id="withdrawalsActionMsg" class="msg hidden"></div>
+      <div id="withdrawalsList"></div>
+    </div>
+
+    <div class="box">
+      <h2>طلبات الإيداع المعلّقة</h2>
+      <button id="refreshDepositsBtn" class="secondary" type="button">تحديث قائمة الإيداعات</button>
+      <div id="depositsActionMsg" class="msg hidden"></div>
+      <div id="depositsList"></div>
+    </div>
+
+    <div class="box">
+      <h2>سجل الطلبات المقبولة (إيداع + سحب)</h2>
+      <button id="refreshApprovedBtn" class="secondary" type="button">تحديث السجل والمجاميع</button>
+      <div id="approvedList"></div>
+    </div>
+
+    <div class="box">
+      <button id="logoutBtn" class="secondary" type="button">تسجيل الخروج</button>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
+    const RIB_KEYS = {
+      cih: "rib_cih",
+      barid: "rib_albarid_bank",
+      wafa: "rib_wafa_cash"
+    };
+
+    let accessToken = "";
+
+    function showMsg(el, text) {
+      el.textContent = text;
+      el.classList.remove("hidden");
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatNum(num) {
+      return Number(num || 0).toLocaleString("ar-DZ", { maximumFractionDigits: 2 });
+    }
+
+    function getRib(r) {
+      return (
+        r["الحساب البنكي"] ||
+        r["الحساب_البنكي"] ||
+        r.rib ||
+        r.rip ||
+        r.bank_rib ||
+        r.account_number ||
+        r.iban ||
+        r.destination ||
+        r.account ||
+        r.wallet ||
+        ""
+      );
+    }
+
+    function getTxRef(r) {
+      return (
+        r["معرف المعاملة"] ||
+        r["معرف_المعاملة"] ||
+        r.transaction_id ||
+        r.tx_ref ||
+        r.tx_id ||
+        r.transaction_ref ||
+        r.operation_code ||
+        r.reference ||
+        r.order_code ||
+        ""
+      );
+    }
+
+    function getReceipt(r) {
+      return r.receipt_url || r["اسم_الإيصال"] || r["اسم الإيصال"] || r.receipt_name || "";
+    }
+
+    async function sbFetch(path, options = {}) {
+      const headers = {
+        "apikey": SUPABASE_KEY,
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      };
+      if (accessToken) {
+        headers["Authorization"] = "Bearer " + accessToken;
+      }
+      const res = await fetch(SUPABASE_URL + path, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.msg || data.message || data.error_description || ("HTTP " + res.status));
+      }
+      return data;
+    }
+
+    async function loadRibsSettings(silent = false) {
+      const ribsMsg = document.getElementById("ribsMsg");
+      try {
+        if (!silent) showMsg(ribsMsg, "جاري تحميل الحسابات...");
+        const keys = Object.values(RIB_KEYS).join(",");
+        const rows = await sbFetch(`/rest/v1/site_settings?key=in.(${encodeURIComponent(keys)})&select=key,value`);
+        const map = {};
+        if (Array.isArray(rows)) rows.forEach((r) => { map[r.key] = r.value || ""; });
+
+        document.getElementById("ribCihInput").value = map[RIB_KEYS.cih] || "";
+        document.getElementById("ribBaridInput").value = map[RIB_KEYS.barid] || "";
+        document.getElementById("ribWafaInput").value = map[RIB_KEYS.wafa] || "";
+
+        if (!silent) showMsg(ribsMsg, "تم تحديث عرض الحسابات.");
+      } catch (err) {
+        if (!silent) showMsg(ribsMsg, "تعذر تحميل الحسابات: " + err.message);
+      }
+    }
+
+    async function upsertSetting(key, value) {
+      const now = new Date().toISOString();
+      const updated = await sbFetch(`/rest/v1/site_settings?key=eq.${encodeURIComponent(key)}`, {
+        method: "PATCH",
+        headers: { "Prefer": "return=representation" },
+        body: JSON.stringify({ value, updated_at: now })
+      });
+      if (!Array.isArray(updated) || updated.length === 0) {
+        await sbFetch(`/rest/v1/site_settings?on_conflict=key`, {
+          method: "POST",
+          headers: { "Prefer": "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify({ key, value, updated_at: now })
+        });
+      }
+    }
+
+    document.getElementById("saveRibsBtn").addEventListener("click", async () => {
+      const ribsMsg = document.getElementById("ribsMsg");
+      const btn = document.getElementById("saveRibsBtn");
+      const cih = document.getElementById("ribCihInput").value.trim();
+      const barid = document.getElementById("ribBaridInput").value.trim();
+      const wafa = document.getElementById("ribWafaInput").value.trim();
+
+      if (!cih && !barid && !wafa) {
+        showMsg(ribsMsg, "أدخل رقم حساب واحد على الأقل.");
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        showMsg(ribsMsg, "جاري حفظ الحسابات...");
+        await Promise.all([
+          upsertSetting(RIB_KEYS.cih, cih),
+          upsertSetting(RIB_KEYS.barid, barid),
+          upsertSetting(RIB_KEYS.wafa, wafa)
+        ]);
+        showMsg(
+          ribsMsg,
+          `تم الحفظ بنجاح.\nCIH: ${cih || "-"}\nبريد البنك: ${barid || "-"}\nالتجاري وفا بنك: ${wafa || "-"}`
+        );
+      } catch (err) {
+        showMsg(ribsMsg, "تعذر الحفظ: " + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const loginMsg = document.getElementById("loginMsg");
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email || !password) {
+        showMsg(loginMsg, "أدخل البريد الإلكتروني وكلمة المرور.");
+        return;
+      }
+
+      try {
+        showMsg(loginMsg, "جاري تسجيل الدخول...");
+        const data = await sbFetch("/auth/v1/token?grant_type=password", {
+          method: "POST",
+          body: JSON.stringify({ email, password })
+        });
+        accessToken = data.access_token;
+        document.getElementById("loginBox").classList.add("hidden");
+        document.getElementById("panelBox").classList.remove("hidden");
+        await Promise.all([
+          loadRibsSettings(true),
+          loadWithdrawals(),
+          loadDeposits(),
+          loadApprovedOrders(),
+          loadVipStats()
+        ]);
+      } catch (err) {
+        showMsg(loginMsg, "خطأ في الدخول: " + err.message);
+      }
+    });
+
+    async function loadVipStats() {
+      const wrap = document.getElementById("vipStatsTableWrap");
+      wrap.innerHTML = '<div class="msg">جاري تحميل إحصاءات الباقات...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/rpc/admin_vip_stats", { method: "POST", body: JSON.stringify({}) });
+        const arr = Array.isArray(rows) ? rows : [];
+        let totalUsers = 0, totalActive = 0, totalAmount = 0;
+        arr.forEach((r) => {
+          totalUsers += Number(r.users_count || 0);
+          totalActive += Number(r.active_count || 0);
+          totalAmount += Number(r.total_amount || 0);
+        });
+        document.getElementById("vipTotalUsers").textContent = formatNum(totalUsers);
+        document.getElementById("vipTotalActive").textContent = formatNum(totalActive);
+        document.getElementById("vipTotalAmount").textContent = formatNum(totalAmount);
+        if (arr.length === 0) {
+          wrap.innerHTML = '<div class="msg">لا توجد اشتراكات باقات مسجّلة بعد.</div>';
+          return;
         }
+        const bodyHtml = arr.map((r) => `
+          <tr>
+            <td><strong>${escapeHtml(r.plan_code)}</strong></td>
+            <td>${escapeHtml(formatNum(r.users_count))}</td>
+            <td>${escapeHtml(formatNum(r.active_count))}</td>
+            <td>${escapeHtml(formatNum(r.total_amount))}</td>
+          </tr>
+        `).join("");
+        wrap.innerHTML = `<table class="vip-table"><thead><tr><th>الباقة</th><th>عدد المشتركين</th><th>النشطة</th><th>مجموع المبالغ</th></tr></thead><tbody>${bodyHtml}</tbody></table>`;
+      } catch (err) {
+        wrap.innerHTML = '<div class="msg">تعذر جلب إحصاءات الباقات: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
 
-        function showVipBanner(msg, isError, seq) {
-          if (!document.body) return;
-          if (typeof seq === "number" && seq < activeRequestSeq) return;
-          let box = document.getElementById("bst-vip-banner");
-          if (!box) {
-            box = document.createElement("div");
-            box.id = "bst-vip-banner";
-            box.style.cssText =
-              "position:fixed;top:14px;left:12px;right:12px;z-index:99999;border-radius:12px;padding:11px 14px;font-size:13px;font-weight:600;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.45);";
-            document.body.appendChild(box);
-          }
-          box.style.background = isError ? "#3a1418" : "#153022";
-          box.style.color = isError ? "#ffd6d6" : "#c8f7dc";
-          box.style.border = isError ? "1px solid #ff6b6b" : "1px solid #34d399";
-          box.textContent = msg;
-          clearTimeout(box._hideTimer);
-          box._hideTimer = setTimeout(() => {
-            if (box && box.parentNode) box.remove();
-          }, 6000);
+    document.getElementById("depositBtn").addEventListener("click", async () => {
+      const depositMsg = document.getElementById("depositMsg");
+      const userInput = document.getElementById("userId").value.trim();
+      const amount = Number(document.getElementById("amount").value);
+      if (!userInput || !amount) {
+        showMsg(depositMsg, "أدخل البريد الإلكتروني (أو UUID) والمبلغ.");
+        return;
+      }
+      try {
+        showMsg(depositMsg, "جاري إضافة الرصيد...");
+        const result = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", {
+          method: "POST",
+          body: JSON.stringify({ p_user_input: userInput, p_amount: amount })
+        });
+        showMsg(depositMsg, "تمت الإضافة بنجاح. الرصيد الجديد: " + JSON.stringify(result));
+      } catch (err) {
+        showMsg(depositMsg, "تعذر إضافة الرصيد: " + err.message);
+      }
+    });
+
+    async function loadProfilesMap(userIds) {
+      const uniqueIds = [...new Set(userIds.filter(Boolean))];
+      if (uniqueIds.length === 0) return {};
+      const quoted = uniqueIds.map((id) => `"${id}"`).join(",");
+      const rows = await sbFetch(`/rest/v1/profiles?id=in.(${encodeURIComponent(quoted)})&select=id,email,identifier`);
+      const map = {};
+      if (Array.isArray(rows)) rows.forEach((p) => { map[p.id] = p.email || p.identifier || ""; });
+      return map;
+    }
+
+    async function loadWithdrawals() {
+      const list = document.getElementById("withdrawalsList");
+      list.innerHTML = '<div class="msg">جاري التحميل...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/orders?type=eq.withdraw&status=eq.pending&order=created_at.desc");
+        if (!Array.isArray(rows) || rows.length === 0) {
+          list.innerHTML = '<div class="msg">لا توجد طلبات سحب معلّقة.</div>';
+          return;
         }
-
-        function showDepositDebug(msg) {
-          if (!document.body) return;
-          let box = document.getElementById("bst-deposit-debug");
-          if (!box) {
-            box = document.createElement("div");
-            box.id = "bst-deposit-debug";
-            box.style.cssText =
-              "position:fixed;bottom:76px;left:12px;right:12px;z-index:99999;background:#2a1215;color:#ffd6d6;border:1px solid #ff6b6b;border-radius:12px;padding:10px 12px;font-size:12px;direction:ltr;text-align:left;word-break:break-word;";
-            document.body.appendChild(box);
-          }
-          box.textContent = "Deposit Debug: " + msg;
-        }
-
-        function clearDepositDebug() {
-          const box = document.getElementById("bst-deposit-debug");
-          if (box && box.parentNode) box.remove();
-        }
-
-        function hideEdgeFunctionWarning() {
-          if (!document.body) return;
-          document.querySelectorAll("div, p, span").forEach((el) => {
-            if (el.id === "bst-vip-banner" || el.id === "bst-deposit-debug" || el.id === "bst-stats-card") return;
-            if (el.children.length > 2) return;
-            const text = (el.textContent || "").trim();
-            if (text.includes("Edge Function") && text.includes("تفعيل الباقات")) {
-              el.style.display = "none";
-            }
-          });
-        }
-
-        function findVipCard(code) {
-          const target = code.toUpperCase();
-          const num = target.replace("VIP", "");
-          const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
-          const labelEl = els.find((el) => {
-            if (el.closest("#bst-stats-card, #bst-vip-banner, #bst-deposit-debug")) return false;
-            const t = (el.textContent || "").trim().toUpperCase().replace(/\s+/g, "");
-            return t === target || t === "VIP" + num;
-          });
-          if (!labelEl) return null;
-          return labelEl.closest("section, article, [class*='rounded']") || labelEl.parentElement;
-        }
-
-        function applyCatalogDisplayOverrides() {
-          if (!document.body || displayReplacing) return;
-          displayReplacing = true;
-          try {
-            Object.entries(VIP_CATALOG).forEach(([code, info]) => {
-              const card = findVipCard(code);
-              if (!card || card.dataset.bstApplied === code) return;
-              card.setAttribute("data-vip-plan", code);
-
-              const rows = Array.from(card.querySelectorAll("div, p, span"));
-              const priceEl = rows.find((el) => {
-                if (el.children.length > 0) return false;
-                const txt = (el.textContent || "").trim();
-                return /د\.م/.test(txt) && /\d/.test(txt) && !txt.includes("الربح") && !txt.includes("إجمالي");
-              });
-              if (priceEl) priceEl.textContent = fmt(info.price);
-
-              rows.forEach((el) => {
-                if (el.children.length > 0) return;
-                const txt = (el.textContent || "").trim();
-                if (txt === "الربح اليومي" && el.nextElementSibling) {
-                  el.nextElementSibling.textContent = fmt(info.dailyProfit);
-                } else if (txt === "إجمالي 30 يوم" && el.nextElementSibling) {
-                  el.nextElementSibling.textContent = fmt(info.total30);
-                }
-              });
-
-              card.dataset.bstApplied = code;
-            });
-          } finally {
-            displayReplacing = false;
-          }
-
-          if (!displayObserverStarted && document.body) {
-            displayObserverStarted = true;
-            const displayObserver = new MutationObserver(() => {
-              if (!displayReplacing) applyCatalogDisplayOverrides();
-            });
-            displayObserver.observe(document.body, { childList: true, subtree: true });
-          }
-        }
-
-        function replaceRipInDom(newRip) {
-          if (!newRip || newRip === OLD_RIP || !document.body || ripReplacing) return;
-          ripReplacing = true;
-          try {
-            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-            let node;
-            while ((node = walker.nextNode())) {
-              if (node.nodeValue && node.nodeValue.includes(OLD_RIP)) {
-                node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
-              }
-            }
-          } finally {
-            ripReplacing = false;
-          }
-        }
-
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          const originalWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
-          navigator.clipboard.writeText = function (text) {
-            const target = text === OLD_RIP && latestRip ? latestRip : text;
-            return originalWriteText(target);
-          };
-        }
-
-        async function syncRip() {
-          try {
-            const url = `${SUPABASE_URL}/rest/v1/payment_settings?select=rip_number&order=id.desc&limit=1`;
-            const res = await fetch(url, {
-              headers: {
-                apikey: SUPABASE_ANON_KEY,
-                Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-              },
-            });
-            if (!res.ok) return;
-            const rows = await res.json();
-            const rip = rows && rows[0] && rows[0].rip_number ? String(rows[0].rip_number).trim() : "";
-            if (!rip) return;
-            latestRip = rip;
-            replaceRipInDom(rip);
-            if (!ripObserverStarted && document.body) {
-              ripObserverStarted = true;
-              const ripObserver = new MutationObserver(() => {
-                if (!ripReplacing) replaceRipInDom(latestRip);
-              });
-              ripObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
-            }
-          } catch (_) {}
-        }
-
-        function extractAuthInfo() {
-          try {
-            for (let i = 0; i < localStorage.length; i++) {
-              const key = localStorage.key(i);
-              if (!key) continue;
-              const val = localStorage.getItem(key);
-              if (!val || !val.includes("access_token")) continue;
-              const parsed = JSON.parse(val);
-              const session = parsed && (parsed.currentSession || parsed.session || parsed);
-              const token = session && session.access_token;
-              const userId = session && session.user && session.user.id;
-              if (token && userId) return { token, userId };
-            }
-          } catch (_) {}
-          return null;
-        }
-
-        function normalizePlanCode(code) {
-          if (code === null || code === undefined) return null;
-          if (typeof code === "number" && VIP_CATALOG["VIP" + code]) return "VIP" + code;
-          const clean = String(code).toUpperCase().replace(/[^A-Z0-9]/g, "");
-          if (VIP_CATALOG[clean]) return clean;
-          const match = clean.match(/^(?:VIP)?([1-8])$/);
-          return match ? "VIP" + match[1] : null;
-        }
-
-        function loadActivePlan() {
-          try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            return raw ? JSON.parse(raw) : null;
-          } catch (_) {
-            return null;
-          }
-        }
-
-        function saveActivePlan(state) {
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          } catch (_) {}
-        }
-
-        function detectPlanFromElement(el) {
-          if (!el) return null;
-          let node = el;
-          for (let depth = 0; depth < 6 && node; depth++) {
-            const attrPlan = node.getAttribute && normalizePlanCode(node.getAttribute("data-vip-plan"));
-            if (attrPlan) return attrPlan;
-            node = node.parentElement;
-          }
-          return null;
-        }
-
-        function renderStatsValues(overrideState) {
-          const levelEl = document.getElementById("bst-vip-level");
-          const planMetaEl = document.getElementById("bst-vip-meta");
-          const todayEl = document.getElementById("bst-today-profit");
-          const totalEl = document.getElementById("bst-total-revenue");
-          const assetsEl = document.getElementById("bst-profit-assets");
-          const daysEl = document.getElementById("bst-days-count");
-          if (!levelEl) return;
-
-          const state = overrideState || loadActivePlan();
-          if (!state || !state.planCode) {
-            levelEl.textContent = "VIP 0";
-            if (planMetaEl) planMetaEl.textContent = "المدة: 0 يوم • الربح اليومي: 0.00 د.م";
-            if (todayEl) todayEl.textContent = "0.00 د.م";
-            if (totalEl) totalEl.textContent = "0.00 د.م";
-            if (assetsEl) assetsEl.textContent = "0.00 د.م";
-            if (daysEl) daysEl.textContent = "0";
-            return;
-          }
-
-          const code = normalizePlanCode(state.planCode);
-          if (!code) return;
-          const catalog = VIP_CATALOG[code] || {};
-          const label = catalog.label || code;
-          const price = Number(state.price ?? catalog.price ?? 0);
-          const dailyProfit = Number(state.dailyProfit ?? catalog.dailyProfit ?? 0);
-          const days = Number(state.days ?? catalog.days ?? 30);
-          const totalRevenue = Number(state.totalRevenue ?? catalog.total30 ?? dailyProfit * days);
-          const todayProfit = Number(state.todayProfit ?? dailyProfit);
-
-          levelEl.textContent = label;
-          if (planMetaEl) planMetaEl.textContent = `المدة: ${days} يوم • الربح اليومي: ${dailyProfit.toFixed(2)} د.م`;
-          if (todayEl) todayEl.textContent = `${todayProfit.toFixed(2)} د.م`;
-          if (totalEl) totalEl.textContent = `${totalRevenue.toFixed(2)} د.م`;
-          if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
-          if (daysEl) daysEl.textContent = String(days);
-        }
-
-        function setSingleActivePlan(planCode, serverData) {
-          const code = normalizePlanCode(planCode);
-          if (!code) return;
-          const catalog = VIP_CATALOG[code];
-
-          const state = {
-            planCode: code,
-            level: catalog.level,
-            label: catalog.label,
-            price: catalog.price,
-            dailyProfit: catalog.dailyProfit,
-            days: catalog.days,
-            todayProfit:
-              serverData && serverData.today_profit !== undefined ? Number(serverData.today_profit) : catalog.dailyProfit,
-            totalRevenue:
-              serverData && serverData.total_revenue !== undefined
-                ? Number(serverData.total_revenue)
-                : catalog.total30,
-            updatedAt: Date.now(),
-          };
-
-          window.currentVipPlan = state.label;
-          saveActivePlan(state);
-          renderStatsValues(state);
-        }
-
-        async function syncVipFromDatabase(force) {
-          if (dbSyncInFlight || vipPurchaseInFlight) return;
-          if (!force && Date.now() - lastPurchaseAt < 4000) return;
-          const auth = extractAuthInfo();
-          if (!auth) return;
-
-          dbSyncInFlight = true;
-          try {
-            for (const table of SUBSCRIPTIONS_TABLES) {
-              const url =
-                `${SUPABASE_URL}/rest/v1/${table}` +
-                `?select=*&user_id=eq.${encodeURIComponent(auth.userId)}&status=eq.active&order=id.desc&limit=1`;
-              const res = await fetch(url, {
-                headers: {
-                  apikey: SUPABASE_ANON_KEY,
-                  Authorization: `Bearer ${auth.token}`,
-                },
-              });
-              if (!res.ok) continue;
-              const rows = await res.json();
-              if (Array.isArray(rows) && rows.length > 0) {
-                const row = rows[0];
-                const rawPlan = normalizePlanCode(
-                  row.plan_code || row.vip_level || row.package_code || row.plan || row.level
-                );
-                if (!rawPlan) continue;
-                setSingleActivePlan(rawPlan, {
-                  today_profit: row.today_profit ?? row.daily_profit,
-                  total_revenue: row.total_revenue ?? row.total_profit,
-                });
-                return;
-              }
-            }
-          } catch (_) {
-          } finally {
-            dbSyncInFlight = false;
-          }
-        }
-
-        async function callRpc(fnName, bodyObj, token) {
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
-            method: "POST",
-            headers: {
-              apikey: SUPABASE_ANON_KEY,
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify(bodyObj),
-          });
-          const data = await res.json().catch(() => ({}));
-          return { ok: res.ok, status: res.status, data };
-        }
-
-        window.buyVipPackage = async function buyVipPackage(btn, explicitPlanCode) {
-          if (vipPurchaseInFlight) return;
-          const seq = ++activeRequestSeq;
-          const auth = extractAuthInfo();
-          const token = auth && auth.token;
-          if (!token) {
-            showVipBanner("سجّل دخولك أولاً لتغيير الباقة.", true, seq);
-            return;
-          }
-
-          const planCode = normalizePlanCode(explicitPlanCode || detectPlanFromElement(btn));
-          if (!planCode || !VIP_CATALOG[planCode]) {
-            showVipBanner("تعذر تحديد رقم الباقة من البطاقة.", true, seq);
-            return;
-          }
-
-          const oldText = btn ? btn.textContent : "";
-          vipPurchaseInFlight = true;
-          if (btn) {
-            btn.disabled = true;
-            btn.textContent = "جاري التغيير...";
-          }
-
-          try {
-            const rpcResult = await callRpc("buy_vip_package", { p_plan_code: planCode }, token);
-            if (!rpcResult.ok) {
-              const errMsg =
-                (rpcResult.data && (rpcResult.data.message || rpcResult.data.msg || rpcResult.data.error)) ||
-                "HTTP " + rpcResult.status;
-              showDepositDebug(`rpc(${planCode}) ${rpcResult.status} -> ${errMsg}`);
-              throw new Error(errMsg);
-            }
-
-            clearDepositDebug();
-            lastPurchaseAt = Date.now();
-            const payload = Array.isArray(rpcResult.data) ? rpcResult.data[0] || {} : rpcResult.data || {};
-            const activePlan = normalizePlanCode(payload.plan_code || payload.level) || planCode;
-            const hasNewBal = payload.new_balance !== undefined && payload.new_balance !== null;
-            const newBal = hasNewBal ? Number(payload.new_balance) : null;
-
-            if (hasNewBal && typeof window.refreshAccountState === "function") {
-              await window.refreshAccountState(newBal, activePlan);
-            }
-            setSingleActivePlan(activePlan, payload);
-
-            const balText = hasNewBal ? ` — الرصيد الجديد: ${newBal.toFixed(2)}` : "";
-            showVipBanner(`تم تغيير الباقة إلى ${VIP_CATALOG[activePlan].label} بنجاح${balText}`, false, seq);
-          } catch (err) {
-            showVipBanner("تعذر تغيير الباقة: " + (err && err.message ? err.message : "خطأ غير معروف"), true, seq);
-          } finally {
-            vipPurchaseInFlight = false;
-            if (btn) {
-              btn.disabled = false;
-              btn.textContent = oldText;
-            }
-          }
-        };
-
-        function startResetCountdown() {
-          if (countdownStarted) return;
-          const el = document.getElementById("bst-reset-timer");
-          if (!el) return;
-          countdownStarted = true;
-
-          const tick = () => {
-            const target = document.getElementById("bst-reset-timer");
-            if (!target) return;
-            const now = new Date();
-            const nextReset = new Date(now);
-            nextReset.setHours(24, 0, 0, 0);
-            const diff = Math.max(0, nextReset - now);
-            const h = String(Math.floor(diff / 3600000)).padStart(2, "0");
-            const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
-            const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
-            target.textContent = `${h}:${m}:${s}`;
-          };
-          tick();
-          setInterval(tick, 1000);
-        }
-
-        function mountStatsOnce() {
-          if (!document.body) return;
-          hideEdgeFunctionWarning();
-          applyCatalogDisplayOverrides();
-          if (document.getElementById("bst-stats-card")) {
-            renderStatsValues();
-            return;
-          }
-
-          const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
-          const vip1El = headings.find((el) => {
-            const t = (el.textContent || "").trim();
-            return t === "VIP1" || t.startsWith("VIP1 ");
-          });
-          if (!vip1El) return;
-
-          const vip1Card = vip1El.closest("section, article, [class*='rounded']") || vip1El.parentElement;
-          if (!vip1Card || !vip1Card.parentElement) return;
-
-          const card = document.createElement("div");
-          card.id = "bst-stats-card";
-          card.style.cssText =
-            "background:#141311;border:1px solid rgba(212,175,55,0.22);border-radius:18px;padding:14px;margin:12px 0;color:#F5F1E6;pointer-events:none;";
-
-          card.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c1a16;border:1px solid rgba(212,175,55,0.25);border-radius:12px;padding:12px;margin-bottom:10px;">
-              <div>
-                <div style="font-size:12px;color:#b8b09c;">المستوى الحالي</div>
-                <div id="bst-vip-level" style="font-size:18px;font-weight:700;color:#e6c45d;margin-top:2px;">VIP 0</div>
-              </div>
-              <div id="bst-vip-meta" style="font-size:12px;color:#d6d0c2;text-align:left;">المدة: 0 يوم • الربح اليومي: 0.00 د.م</div>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
-                <div style="font-size:12px;color:#b8b09c;">أرباح اليوم</div>
-                <div id="bst-today-profit" style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
-              </div>
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
-                <div style="font-size:12px;color:#b8b09c;">إجمالي الإيرادات</div>
-                <div id="bst-total-revenue" style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
-              </div>
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
-                <div style="font-size:12px;color:#b8b09c;">الأصول الربحية</div>
-                <div id="bst-profit-assets" style="font-size:16px;font-weight:700;margin-top:4px;">0.00 د.م</div>
-              </div>
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
-                <div style="font-size:12px;color:#b8b09c;">تحديد عدد الأيام</div>
-                <div id="bst-days-count" style="font-size:16px;font-weight:700;margin-top:4px;">0</div>
-              </div>
-            </div>
-            <div style="background:#1c1a16;border-radius:12px;padding:12px;margin-top:10px;text-align:center;">
-              <div style="font-size:12px;color:#b8b09c;">تحديد وقت إعادة الضبط</div>
-              <div id="bst-reset-timer" style="font-size:17px;font-weight:700;margin-top:4px;">00:00:00</div>
+        const emailMap = await loadProfilesMap(rows.map((r) => r.user_id)).catch(() => ({}));
+        list.innerHTML = "";
+        rows.forEach((r) => {
+          const email = emailMap[r.user_id] || "غير متوفر";
+          const ribVal = getRib(r);
+          const txRefVal = getTxRef(r);
+          const div = document.createElement("div");
+          div.className = "row";
+          div.innerHTML = `
+            <div><strong>البريد:</strong> ${escapeHtml(email)}</div>
+            <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
+            <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
+            <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
+            <div class="row-actions">
+              <button class="approve" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'completed')">قبول وخصم الرصيد</button>
+              <button class="reject" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'rejected')">رفض</button>
             </div>
           `;
-
-          vip1Card.parentElement.insertBefore(card, vip1Card);
-          renderStatsValues();
-          startResetCountdown();
-          syncVipFromDatabase(true);
-        }
-
-        function runInit() {
-          captureInviteCode();
-          syncRip();
-          syncVipFromDatabase(true);
-          hideEdgeFunctionWarning();
-          applyCatalogDisplayOverrides();
-          if (typeof window.hideEdgeWarning === "function") window.hideEdgeWarning();
-        }
-
-        document.addEventListener(
-          "click",
-          (ev) => {
-            const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-            if (btn) {
-              const btnText = (btn.textContent || "").trim();
-              if (/تفعيل/i.test(btnText) && !/تأكيد طلب الإيداع/i.test(btnText)) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                if (typeof ev.stopImmediatePropagation === "function") {
-                  ev.stopImmediatePropagation();
-                }
-                hideEdgeFunctionWarning();
-                const plan = detectPlanFromElement(btn);
-                window.buyVipPackage(btn, plan);
-                return;
-              }
-            }
-            setTimeout(mountStatsOnce, 250);
-          },
-          true
-        );
-
-        window.addEventListener("DOMContentLoaded", () => {
-          runInit();
-          setTimeout(mountStatsOnce, 1200);
+          list.appendChild(div);
         });
-        setTimeout(runInit, 1500);
-      })();
-    </script>
-  </body>
+      } catch (err) {
+        list.innerHTML = '<div class="msg">خطأ في جلب السحوبات: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    window.decideWithdraw = async function (orderId, email, userId, amount, status) {
+      const msgEl = document.getElementById("withdrawalsActionMsg");
+      try {
+        showMsg(msgEl, "جاري تحديث طلب السحب...");
+        if (status === "rejected") {
+          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+            method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "rejected" })
+          });
+          showMsg(msgEl, "تم رفض طلب السحب " + orderId);
+          await loadWithdrawals();
+          return;
+        }
+        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+          method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "completed" })
+        });
+        if (!Array.isArray(updated) || updated.length === 0) {
+          showMsg(msgEl, "تمت معالجة طلب السحب مسبقاً أو لم يعد معلّقاً.");
+          await Promise.all([loadWithdrawals(), loadApprovedOrders()]);
+          return;
+        }
+        const targetUser = (email && email !== "غير متوفر") ? email : userId;
+        try {
+          const rpcResult = await sbFetch("/rest/v1/rpc/admin_deduct_balance_smart", {
+            method: "POST", body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
+          });
+          showMsg(msgEl, "تم قبول السحب وخصم الرصيد بنجاح: " + JSON.stringify(rpcResult));
+        } catch (rpcErr) {
+          showMsg(msgEl, "تم قبول السحب، لكن تعذر خصم الرصيد تلقائياً: " + rpcErr.message);
+        }
+        await Promise.all([loadWithdrawals(), loadApprovedOrders()]);
+      } catch (err) {
+        showMsg(msgEl, "تعذر تحديث طلب السحب: " + err.message);
+      }
+    };
+
+    async function loadDeposits() {
+      const list = document.getElementById("depositsList");
+      list.innerHTML = '<div class="msg">جاري التحميل...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/orders?type=eq.deposit&status=eq.pending&order=created_at.desc");
+        if (!Array.isArray(rows) || rows.length === 0) {
+          list.innerHTML = '<div class="msg">لا توجد طلبات إيداع معلّقة.</div>';
+          return;
+        }
+        const emailMap = await loadProfilesMap(rows.map((r) => r.user_id)).catch(() => ({}));
+        list.innerHTML = "";
+        rows.forEach((r) => {
+          const email = emailMap[r.user_id] || "غير متوفر";
+          const ribVal = getRib(r);
+          const txRefVal = getTxRef(r);
+          const receiptVal = getReceipt(r);
+          const isUrl = /^https?:\/\//i.test(receiptVal);
+          const receiptHtml = receiptVal
+            ? (isUrl ? `<div><strong>الوصل:</strong> <a class="receipt-link" href="${escapeHtml(receiptVal)}" target="_blank" rel="noopener">فتح صورة الوصل</a></div>` : `<div><strong>اسم الوصل:</strong> ${escapeHtml(receiptVal)}</div>`)
+            : "";
+          const div = document.createElement("div");
+          div.className = "row";
+          div.innerHTML = `
+            <div><strong>البريد:</strong> ${escapeHtml(email)}</div>
+            <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
+            <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
+            <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
+            ${receiptHtml}
+            <div class="row-actions">
+              <button class="approve" type="button" onclick="decideDeposit('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'completed')">قبول وإضافة الرصيد</button>
+              <button class="reject" type="button" onclick="decideDeposit('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'rejected')">رفض</button>
+            </div>
+          `;
+          list.appendChild(div);
+        });
+      } catch (err) {
+        list.innerHTML = '<div class="msg">خطأ في جلب الإيداعات: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    window.decideDeposit = async function (orderId, email, userId, amount, status) {
+      const msgEl = document.getElementById("depositsActionMsg");
+      try {
+        showMsg(msgEl, "جاري تحديث طلب الإيداع...");
+        if (status === "rejected") {
+          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+            method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "rejected" })
+          });
+          showMsg(msgEl, "تم رفض طلب الإيداع " + orderId);
+          await loadDeposits();
+          return;
+        }
+        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+          method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "completed" })
+        });
+        if (!Array.isArray(updated) || updated.length === 0) {
+          showMsg(msgEl, "تمت معالجة هذا الطلب مسبقاً أو لم يعد معلّقاً.");
+          await Promise.all([loadDeposits(), loadApprovedOrders()]);
+          return;
+        }
+        const targetUser = (email && email !== "غير متوفر") ? email : userId;
+        const rpcResult = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", {
+          method: "POST", body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
+        });
+        showMsg(msgEl, "تم قبول الإيداع وإضافة الرصيد بنجاح: " + JSON.stringify(rpcResult));
+        await Promise.all([loadDeposits(), loadApprovedOrders()]);
+      } catch (err) {
+        showMsg(msgEl, "تعذر إتمام العملية: " + err.message);
+      }
+    };
+
+    async function loadApprovedOrders() {
+      const list = document.getElementById("approvedList");
+      list.innerHTML = '<div class="msg">جاري التحميل...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/orders?status=eq.completed&order=created_at.desc&limit=500");
+        const arr = Array.isArray(rows) ? rows : [];
+        let depSum = 0, depCount = 0, witSum = 0, witCount = 0;
+        arr.forEach((r) => {
+          const amt = Number(r.amount || 0);
+          if (r.type === "deposit") { depSum += amt; depCount += 1; }
+          else if (r.type === "withdraw") { witSum += amt; witCount += 1; }
+        });
+        document.getElementById("totalDepositsSum").textContent = formatNum(depSum);
+        document.getElementById("totalDepositsCount").textContent = depCount + " طلب";
+        document.getElementById("totalWithdrawalsSum").textContent = formatNum(witSum);
+        document.getElementById("totalWithdrawalsCount").textContent = witCount + " طلب";
+        document.getElementById("netApprovedSum").textContent = formatNum(depSum - witSum);
+        if (arr.length === 0) {
+          list.innerHTML = '<div class="msg">لا توجد طلبات مقبولة حتى الآن.</div>';
+          return;
+        }
+        const emailMap = await loadProfilesMap(arr.map((r) => r.user_id)).catch(() => ({}));
+        list.innerHTML = "";
+        arr.forEach((r) => {
+          const email = emailMap[r.user_id] || "غير متوفر";
+          const ribVal = getRib(r);
+          const txRefVal = getTxRef(r);
+          const typeLabel = r.type === "deposit" ? "إيداع" : (r.type === "withdraw" ? "سحب" : (r.type || "غير محدد"));
+          const dateText = r.created_at ? new Date(r.created_at).toLocaleString("ar-DZ") : "";
+          const div = document.createElement("div");
+          div.className = "row";
+          div.innerHTML = `
+            <div><span class="badge-ok">مقبول</span> <strong>النوع:</strong> ${escapeHtml(typeLabel)}</div>
+            <div><strong>البريد:</strong> ${escapeHtml(email)}</div>
+            <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
+            <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
+            <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
+            ${dateText ? `<div><strong>التاريخ:</strong> ${escapeHtml(dateText)}</div>` : ""}
+          `;
+          list.appendChild(div);
+        });
+      } catch (err) {
+        list.innerHTML = '<div class="msg">خطأ في جلب السجل: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    document.getElementById("refreshRibsBtn").addEventListener("click", () => loadRibsSettings(false));
+    document.getElementById("refreshVipStatsBtn").addEventListener("click", loadVipStats);
+    document.getElementById("refreshBtn").addEventListener("click", loadWithdrawals);
+    document.getElementById("refreshDepositsBtn").addEventListener("click", loadDeposits);
+    document.getElementById("refreshApprovedBtn").addEventListener("click", loadApprovedOrders);
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      accessToken = "";
+      document.getElementById("panelBox").classList.add("hidden");
+      document.getElementById("loginBox").classList.remove("hidden");
+    });
+  </script>
+</body>
 </html>
