@@ -380,12 +380,6 @@
           }
 
           const expectedPrice = VIP_CATALOG[planCode].price;
-          const currentBal = typeof window.currentBalance === "number" ? window.currentBalance : null;
-          if (currentBal !== null && currentBal < expectedPrice) {
-            showVipBanner(`رصيدك الحالي (${currentBal}) أقل من سعر ${planCode} (${expectedPrice}).`, true);
-            return;
-          }
-
           const oldText = btn ? btn.textContent : "";
           vipPurchaseInFlight = true;
           if (btn) {
@@ -394,11 +388,7 @@
           }
 
           try {
-            const rpcResult = await callRpc(
-              "buy_vip_package",
-              { p_plan_code: planCode, p_expected_price: expectedPrice },
-              token
-            );
+            const rpcResult = await callRpc("buy_vip_package", { p_plan_code: planCode }, token);
 
             if (!rpcResult.ok) {
               const errMsg =
