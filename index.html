@@ -23,6 +23,7 @@
         const SUPABASE_ANON_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
         const OLD_RIP = "92929929292929292828";
         const STORAGE_KEY = "bst_active_vip_stats_v1";
+        const MULTI_STORAGE_KEY = "bst_active_vip_plans_v1";
 
         const SUBSCRIPTIONS_TABLES = ["vip_subscriptions", "user_vip_subscriptions", "subscriptions"];
 
@@ -172,21 +173,6 @@
           return null;
         }
 
-        function loadSavedVipState() {
-          try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            return raw ? JSON.parse(raw) : null;
-          } catch (_) {
-            return null;
-          }
-        }
-
-        function saveVipState(state) {
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          } catch (_) {}
-        }
-
         function normalizePlanCode(code) {
           if (!code) return null;
           const clean = String(code).toUpperCase().replace(/\s+/g, "");
@@ -194,6 +180,62 @@
           const match = clean.match(/VIP([1-9])/);
           if (match) return "VIP" + match[1];
           return null;
+        }
+
+        function buildPlanItem(planCode, serverData) {
+          const code = normalizePlanCode(planCode) || "VIP1";
+          const catalog = VIP_CATALOG[code] || {
+            label: code,
+            price: 0,
+            dailyProfit: 0,
+            days: 30,
+            total30: 0,
+          };
+          const price = serverData && serverData.price !== undefined ? Number(serverData.price) : catalog.price;
+          const dailyProfit =
+            serverData && serverData.daily_profit !== undefined ? Number(serverData.daily_profit) : catalog.dailyProfit;
+          const days = serverData && serverData.days !== undefined ? Number(serverData.days) : catalog.days;
+          const totalRevenue =
+            serverData && serverData.total_revenue !== undefined
+              ? Number(serverData.total_revenue)
+              : dailyProfit * days || catalog.total30;
+
+          return {
+            planCode: code,
+            label: (serverData && serverData.plan_label) || catalog.label,
+            price,
+            dailyProfit,
+            days,
+            todayProfit:
+              serverData && serverData.today_profit !== undefined ? Number(serverData.today_profit) : dailyProfit,
+            totalRevenue,
+            updatedAt: Date.now(),
+          };
+        }
+
+        function loadActivePlans() {
+          try {
+            const raw = localStorage.getItem(MULTI_STORAGE_KEY);
+            const list = raw ? JSON.parse(raw) : [];
+            if (Array.isArray(list) && list.length > 0) return list;
+
+            const legacyRaw = localStorage.getItem(STORAGE_KEY);
+            if (legacyRaw) {
+              const legacy = JSON.parse(legacyRaw);
+              if (legacy && legacy.planCode) return [buildPlanItem(legacy.planCode, legacy)];
+            }
+          } catch (_) {}
+          return [];
+        }
+
+        function saveActivePlans(plans) {
+          try {
+            localStorage.setItem(MULTI_STORAGE_KEY, JSON.stringify(plans));
+            const primary = plans[plans.length - 1] || null;
+            if (primary) {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(primary));
+            }
+          } catch (_) {}
         }
 
         function detectPlanFromElement(el) {
@@ -217,8 +259,9 @@
           return null;
         }
 
-        function renderStatsValues(overrideState) {
+        function renderStatsValues(overridePlans) {
           const levelEl = document.getElementById("bst-vip-level");
+          const badgesEl = document.getElementById("bst-active-badges");
           const planMetaEl = document.getElementById("bst-vip-meta");
           const todayEl = document.getElementById("bst-today-profit");
           const totalEl = document.getElementById("bst-total-revenue");
@@ -226,9 +269,10 @@
           const daysEl = document.getElementById("bst-days-count");
           if (!levelEl) return;
 
-          const state = overrideState || loadSavedVipState();
-          if (!state || !state.planCode) {
+          const plans = Array.isArray(overridePlans) ? overridePlans : loadActivePlans();
+          if (!plans.length) {
             levelEl.textContent = "VIP 0";
+            if (badgesEl) badgesEl.innerHTML = "";
             if (planMetaEl) planMetaEl.textContent = "المدة: 0 يوم • الربح اليومي: 0.00 د.م";
             if (todayEl) todayEl.textContent = "0.00 د.م";
             if (totalEl) totalEl.textContent = "0.00 د.م";
@@ -237,58 +281,54 @@
             return;
           }
 
-          const code = normalizePlanCode(state.planCode) || "VIP1";
-          const catalog = VIP_CATALOG[code] || {};
-          const label = state.label || catalog.label || code;
-          const price = Number(state.price ?? catalog.price ?? 0);
-          const dailyProfit = Number(state.dailyProfit ?? catalog.dailyProfit ?? 0);
-          const days = Number(state.days ?? catalog.days ?? 30);
-          const totalRevenue = Number(state.totalRevenue ?? catalog.total30 ?? dailyProfit * days);
-          const todayProfit = Number(state.todayProfit ?? dailyProfit);
+          let totalPrice = 0;
+          let totalDaily = 0;
+          let totalRevenue = 0;
+          let maxDays = 0;
 
-          levelEl.textContent = label;
-          if (planMetaEl) {
-            planMetaEl.textContent = `المدة: ${days} يوم • الربح اليومي: ${dailyProfit.toFixed(2)} د.م`;
+          const labels = plans.map((p) => {
+            const code = normalizePlanCode(p.planCode) || "VIP1";
+            const item = buildPlanItem(code, p);
+            totalPrice += item.price;
+            totalDaily += item.todayProfit;
+            totalRevenue += item.totalRevenue;
+            if (item.days > maxDays) maxDays = item.days;
+            return item.label;
+          });
+
+          const latest = buildPlanItem(plans[plans.length - 1].planCode, plans[plans.length - 1]);
+          levelEl.textContent = latest.label;
+
+          if (badgesEl) {
+            badgesEl.innerHTML = labels
+              .map(
+                (lbl) =>
+                  `<span style="background:rgba(230,196,93,0.14);color:#e6c45d;border:1px solid rgba(230,196,93,0.35);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;">${lbl}</span>`
+              )
+              .join("");
           }
-          if (todayEl) todayEl.textContent = `${todayProfit.toFixed(2)} د.م`;
+
+          if (planMetaEl) {
+            planMetaEl.textContent = `الباقات: ${plans.length} • المدة: ${maxDays} يوم • الربح اليومي: ${totalDaily.toFixed(2)} د.م`;
+          }
+          if (todayEl) todayEl.textContent = `${totalDaily.toFixed(2)} د.م`;
           if (totalEl) totalEl.textContent = `${totalRevenue.toFixed(2)} د.م`;
-          if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
-          if (daysEl) daysEl.textContent = String(days);
+          if (assetsEl) assetsEl.textContent = `${totalPrice.toFixed(2)} د.م`;
+          if (daysEl) daysEl.textContent = String(maxDays);
         }
 
-        function applyPurchasedPlan(planCode, serverData) {
-          const code = normalizePlanCode(planCode) || "VIP1";
-          const catalog = VIP_CATALOG[code] || {
-            label: code,
-            price: 0,
-            dailyProfit: 0,
-            days: 30,
-            total30: 0,
-          };
-
-          const state = {
-            planCode: code,
-            label: (serverData && serverData.plan_label) || catalog.label,
-            price: serverData && serverData.price !== undefined ? Number(serverData.price) : catalog.price,
-            dailyProfit:
-              serverData && serverData.daily_profit !== undefined
-                ? Number(serverData.daily_profit)
-                : catalog.dailyProfit,
-            days: serverData && serverData.days !== undefined ? Number(serverData.days) : catalog.days,
-            todayProfit:
-              serverData && serverData.today_profit !== undefined
-                ? Number(serverData.today_profit)
-                : catalog.dailyProfit,
-            totalRevenue:
-              serverData && serverData.total_revenue !== undefined
-                ? Number(serverData.total_revenue)
-                : catalog.total30,
-            updatedAt: Date.now(),
-          };
-
-          window.currentVipPlan = state.label;
-          saveVipState(state);
-          renderStatsValues(state);
+        function addOrUpdatePurchasedPlan(planCode, serverData) {
+          const item = buildPlanItem(planCode, serverData);
+          const currentPlans = loadActivePlans();
+          const idx = currentPlans.findIndex((p) => normalizePlanCode(p.planCode) === item.planCode);
+          if (idx >= 0) {
+            currentPlans[idx] = item;
+          } else {
+            currentPlans.push(item);
+          }
+          window.currentVipPlan = item.label;
+          saveActivePlans(currentPlans);
+          renderStatsValues(currentPlans);
         }
 
         async function syncVipFromDatabase() {
@@ -301,7 +341,7 @@
             for (const table of SUBSCRIPTIONS_TABLES) {
               const url =
                 `${SUPABASE_URL}/rest/v1/${table}` +
-                `?select=*&user_id=eq.${encodeURIComponent(auth.userId)}&status=eq.active&order=created_at.desc&limit=1`;
+                `?select=*&user_id=eq.${encodeURIComponent(auth.userId)}&status=eq.active&order=created_at.asc&limit=20`;
               const res = await fetch(url, {
                 headers: {
                   apikey: SUPABASE_ANON_KEY,
@@ -311,18 +351,28 @@
               if (!res.ok) continue;
               const rows = await res.json();
               if (Array.isArray(rows) && rows.length > 0) {
-                const row = rows[0];
-                const rawPlan = normalizePlanCode(row.plan_code || row.vip_level || row.package_code || row.plan);
-                if (!rawPlan) continue;
-                applyPurchasedPlan(rawPlan, {
-                  plan_label: row.plan_label,
-                  price: row.price ?? row.amount,
-                  daily_profit: row.daily_profit,
-                  days: row.days ?? row.duration_days,
-                  today_profit: row.today_profit ?? row.daily_profit,
-                  total_revenue: row.total_revenue ?? row.total_profit,
+                const mapByCode = new Map();
+                rows.forEach((row) => {
+                  const rawPlan = normalizePlanCode(row.plan_code || row.vip_level || row.package_code || row.plan);
+                  if (!rawPlan) return;
+                  mapByCode.set(
+                    rawPlan,
+                    buildPlanItem(rawPlan, {
+                      plan_label: row.plan_label,
+                      price: row.price ?? row.amount,
+                      daily_profit: row.daily_profit,
+                      days: row.days ?? row.duration_days,
+                      today_profit: row.today_profit ?? row.daily_profit,
+                      total_revenue: row.total_revenue ?? row.total_profit,
+                    })
+                  );
                 });
-                return;
+                const merged = Array.from(mapByCode.values());
+                if (merged.length > 0) {
+                  saveActivePlans(merged);
+                  renderStatsValues(merged);
+                  return;
+                }
               }
             }
           } catch (_) {
@@ -379,10 +429,10 @@
             if (typeof refreshAccountState === "function") {
               await refreshAccountState(newBal, activePlan);
             }
-            applyPurchasedPlan(activePlan, payload);
+            addOrUpdatePurchasedPlan(activePlan, payload);
             setTimeout(syncVipFromDatabase, 1200);
             showVipBanner(
-              `تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
+              `تم تفعيل ${activePlan} وإضافته لباقاتك — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
               false
             );
           } catch (err) {
@@ -442,10 +492,13 @@
             "background:#141311;border:1px solid rgba(212,175,55,0.22);border-radius:18px;padding:14px;margin:12px 0;color:#F5F1E6;pointer-events:none;";
 
           card.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c1a16;border:1px solid rgba(212,175,55,0.25);border-radius:12px;padding:12px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:#1c1a16;border:1px solid rgba(212,175,55,0.25);border-radius:12px;padding:12px;margin-bottom:10px;">
               <div>
                 <div style="font-size:12px;color:#b8b09c;">المستوى الحالي</div>
-                <div id="bst-vip-level" style="font-size:18px;font-weight:700;color:#e6c45d;margin-top:2px;">VIP 0</div>
+                <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:2px;">
+                  <span id="bst-vip-level" style="font-size:18px;font-weight:700;color:#e6c45d;">VIP 0</span>
+                  <span id="bst-active-badges" style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px;"></span>
+                </div>
               </div>
               <div id="bst-vip-meta" style="font-size:12px;color:#d6d0c2;text-align:left;">المدة: 0 يوم • الربح اليومي: 0.00 د.م</div>
             </div>
