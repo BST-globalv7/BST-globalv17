@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261222-vip-fix2"></script>
+    <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261222-vip-fix3"></script>
     <link rel="stylesheet" crossorigin href="./index-Cu22Gafu.css" />
   </head>
   <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
@@ -37,37 +37,7 @@
           VIP8: { level: 8, label: "VIP 8", price: 3000, dailyProfit: 300, days: 30, total30: 9000 },
         };
 
-        const CARD_TEXT_REPLACEMENTS = [
-          ["100.00 د.م", "200.00 د.م"],
-          ["10.00 د.م", "20.00 د.م"],
-          ["300.00 د.م", "600.00 د.م"],
-          ["250.00 د.م", "500.00 د.م"],
-          ["25.00 د.م", "50.00 د.م"],
-          ["750.00 د.م", "1,500.00 د.م"],
-          ["400.00 د.م", "1,000.00 د.م"],
-          ["40.00 د.م", "100.00 د.م"],
-          ["1,200.00 د.م", "3,000.00 د.م"],
-          ["1200.00 د.م", "3,000.00 د.م"],
-          ["750.00 د.م", "2,500.00 د.م"],
-          ["75.00 د.م", "250.00 د.م"],
-          ["2,250.00 د.م", "7,500.00 د.م"],
-          ["2250.00 د.م", "7,500.00 د.م"],
-          ["1,000.00 د.م", "5,000.00 د.م"],
-          ["1000.00 د.م", "5,000.00 د.م"],
-          ["100.00 د.م", "500.00 د.م"],
-          ["3,000.00 د.م", "15,000.00 د.م"],
-          ["3000.00 د.م", "15,000.00 د.م"],
-          ["1,500.00 د.م", "10,000.00 د.م"],
-          ["1500.00 د.م", "10,000.00 د.م"],
-          ["150.00 د.م", "1,000.00 د.م"],
-          ["4,500.00 د.م", "30,000.00 د.م"],
-          ["4500.00 د.م", "30,000.00 د.م"],
-          ["2,000.00 د.م", "25,000.00 د.م"],
-          ["2000.00 د.م", "25,000.00 د.م"],
-          ["200.00 د.م", "2,500.00 د.م"],
-          ["6,000.00 د.م", "75,000.00 د.م"],
-          ["6000.00 د.م", "75,000.00 د.م"],
-        ];
+        const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
 
         let latestRip = "";
         let ripObserverStarted = false;
@@ -144,33 +114,57 @@
           });
         }
 
+        function findVipCard(code) {
+          const target = code.toUpperCase();
+          const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
+          const labelEl = els.find((el) => {
+            if (el.closest("#bst-stats-card, #bst-vip-banner, #bst-deposit-debug")) return false;
+            const t = (el.textContent || "").trim().toUpperCase();
+            return t === target;
+          });
+          if (!labelEl) return null;
+          return labelEl.closest("section, article, [class*='rounded']") || labelEl.parentElement;
+        }
+
         function applyCatalogDisplayOverrides() {
           if (!document.body || displayReplacing) return;
           displayReplacing = true;
           try {
-            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-            let node;
-            while ((node = walker.nextNode())) {
-              const parentEl = node.parentElement;
-              if (parentEl && parentEl.closest("#bst-stats-card, #bst-vip-banner, #bst-deposit-debug")) continue;
-              const val = node.nodeValue;
-              if (!val) continue;
-              for (const [from, to] of CARD_TEXT_REPLACEMENTS) {
-                if (val.includes(from)) {
-                  node.nodeValue = val.split(from).join(to);
-                  break;
+            Object.entries(VIP_CATALOG).forEach(([code, info]) => {
+              const card = findVipCard(code);
+              if (!card || card.dataset.bstApplied === code) return;
+              card.setAttribute("data-vip-plan", code);
+
+              const rows = Array.from(card.querySelectorAll("div, p, span"));
+              const priceEl = rows.find((el) => {
+                if (el.children.length > 0) return false;
+                const txt = (el.textContent || "").trim();
+                return /د\.م/.test(txt) && /\d/.test(txt) && !txt.includes("الربح") && !txt.includes("إجمالي");
+              });
+              if (priceEl) priceEl.textContent = fmt(info.price);
+
+              rows.forEach((el) => {
+                if (el.children.length > 0) return;
+                const txt = (el.textContent || "").trim();
+                if (txt === "الربح اليومي" && el.nextElementSibling) {
+                  el.nextElementSibling.textContent = fmt(info.dailyProfit);
+                } else if (txt === "إجمالي 30 يوم" && el.nextElementSibling) {
+                  el.nextElementSibling.textContent = fmt(info.total30);
                 }
-              }
-            }
+              });
+
+              card.dataset.bstApplied = code;
+            });
           } finally {
             displayReplacing = false;
           }
+
           if (!displayObserverStarted && document.body) {
             displayObserverStarted = true;
             const displayObserver = new MutationObserver(() => {
               if (!displayReplacing) applyCatalogDisplayOverrides();
             });
-            displayObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+            displayObserver.observe(document.body, { childList: true, subtree: true });
           }
         }
 
@@ -266,25 +260,11 @@
 
         function detectPlanFromElement(el) {
           if (!el) return null;
-          const card = el.closest("article, [data-vip-plan], [data-plan], [data-level]") || el.parentElement;
           let node = el;
-          for (let depth = 0; depth < 4 && node; depth++) {
-            const attrPlan =
-              node.getAttribute &&
-              normalizePlanCode(
-                node.getAttribute("data-vip-plan") ||
-                  node.getAttribute("data-plan") ||
-                  node.getAttribute("data-level")
-              );
+          for (let depth = 0; depth < 6 && node; depth++) {
+            const attrPlan = node.getAttribute && normalizePlanCode(node.getAttribute("data-vip-plan"));
             if (attrPlan) return attrPlan;
             node = node.parentElement;
-          }
-
-          if (card) {
-            const rawText = (card.textContent || "").toUpperCase();
-            const matches = Array.from(rawText.matchAll(/\bVIP\s*([1-8])\b/g)).map((m) => "VIP" + m[1]);
-            const unique = [...new Set(matches)];
-            if (unique.length === 1) return unique[0];
           }
           return null;
         }
