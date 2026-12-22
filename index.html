@@ -30,6 +30,10 @@
         const VIP_CATALOG = {
           VIP1: { label: "VIP 1", price: 100, dailyProfit: 10, days: 30, total30: 300 },
           VIP2: { label: "VIP 2", price: 250, dailyProfit: 25, days: 30, total30: 750 },
+          VIP3: { label: "VIP 3", price: 500, dailyProfit: 50, days: 30, total30: 1500 },
+          VIP4: { label: "VIP 4", price: 1000, dailyProfit: 100, days: 30, total30: 3000 },
+          VIP5: { label: "VIP 5", price: 2500, dailyProfit: 250, days: 30, total30: 7500 },
+          VIP6: { label: "VIP 6", price: 5000, dailyProfit: 500, days: 30, total30: 15000 },
         };
 
         let latestRip = "";
@@ -37,6 +41,20 @@
         let countdownStarted = false;
         let dbSyncInFlight = false;
         let vipPurchaseInFlight = false;
+
+        function captureInviteCode() {
+          try {
+            const url = window.location.href;
+            const match = url.match(/[?&]invite=([0-9A-Za-z_-]+)/);
+            if (match && match[1]) {
+              localStorage.setItem("bst_referral_code", match[1]);
+              return match[1];
+            }
+            return localStorage.getItem("bst_referral_code") || null;
+          } catch (_) {
+            return null;
+          }
+        }
 
         function showVipBanner(msg, isError) {
           if (!document.body) return;
@@ -165,26 +183,31 @@
           if (!code) return null;
           const clean = String(code).toUpperCase().replace(/\s+/g, "");
           if (VIP_CATALOG[clean]) return clean;
-          if (clean === "VIP130") return "VIP1";
-          if (clean === "VIP230") return "VIP2";
           const match = clean.match(/VIP([1-9])/);
-          if (match && VIP_CATALOG["VIP" + match[1]]) return "VIP" + match[1];
-          return clean;
+          if (match) return "VIP" + match[1];
+          return null;
         }
 
         function detectPlanFromElement(el) {
           if (!el) return null;
-          const card = el.closest("section, article, [class*='rounded']") || el.parentElement;
-          const cardText = ((card && card.textContent) || "").toUpperCase();
-          const directMatch = cardText.match(/\bVIP\s*([1-9])\b/);
-          if (directMatch) return "VIP" + directMatch[1];
-
           let node = el;
-          for (let depth = 0; depth < 4 && node; depth++) {
-            const text = (node.textContent || "").toUpperCase();
-            const match = text.match(/\bVIP\s*([1-9])\b/);
-            if (match) return "VIP" + match[1];
+          for (let depth = 0; depth < 6 && node; depth++) {
+            const buttonsCount = node.querySelectorAll ? node.querySelectorAll("button").length : 0;
+            const rawText = (node.textContent || "").toUpperCase();
+            const matches = Array.from(rawText.matchAll(/\bVIP\s*([1-9])\b/g)).map((m) => "VIP" + m[1]);
+            const uniqueMatches = [...new Set(matches)];
+
+            if (uniqueMatches.length === 1 && buttonsCount <= 2) {
+              return uniqueMatches[0];
+            }
             node = node.parentElement;
+          }
+
+          let prev = el.previousElementSibling;
+          while (prev) {
+            const m = (prev.textContent || "").toUpperCase().match(/\bVIP\s*([1-9])\b/);
+            if (m) return "VIP" + m[1];
+            prev = prev.previousElementSibling;
           }
           return null;
         }
@@ -209,7 +232,7 @@
             return;
           }
 
-          const code = normalizePlanCode(state.planCode);
+          const code = normalizePlanCode(state.planCode) || "VIP1";
           const catalog = VIP_CATALOG[code] || {};
           const label = state.label || catalog.label || code;
           const price = Number(state.price ?? catalog.price ?? 0);
@@ -264,7 +287,7 @@
         }
 
         async function syncVipFromDatabase() {
-          if (dbSyncInFlight) return;
+          if (dbSyncInFlight || vipPurchaseInFlight) return;
           const auth = extractAuthInfo();
           if (!auth) return;
 
@@ -284,7 +307,8 @@
               const rows = await res.json();
               if (Array.isArray(rows) && rows.length > 0) {
                 const row = rows[0];
-                const rawPlan = row.plan_code || row.vip_level || row.package_code || row.plan || "VIP1";
+                const rawPlan = normalizePlanCode(row.plan_code || row.vip_level || row.package_code || row.plan);
+                if (!rawPlan) continue;
                 applyPurchasedPlan(rawPlan, {
                   plan_label: row.plan_label,
                   price: row.price ?? row.amount,
@@ -311,7 +335,13 @@
             return;
           }
 
-          const planCode = normalizePlanCode(explicitPlanCode || detectPlanFromElement(btn) || "VIP1");
+          const detected = explicitPlanCode || detectPlanFromElement(btn);
+          const planCode = normalizePlanCode(detected);
+          if (!planCode) {
+            showVipBanner("تعذر تحديد رقم الباقة من البطاقة.", true);
+            return;
+          }
+
           const oldText = btn ? btn.textContent : "";
           vipPurchaseInFlight = true;
           if (btn) {
@@ -332,20 +362,20 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               const errMsg = data.message || data.msg || data.error || ("HTTP " + res.status);
-              showDepositDebug(`rpc/buy_vip_package ${res.status} -> ${errMsg}`);
+              showDepositDebug(`rpc/buy_vip_package(${planCode}) ${res.status} -> ${errMsg}`);
               throw new Error(errMsg);
             }
 
             const payload = Array.isArray(data) ? data[0] || {} : data || {};
             const baseBalance = typeof currentBalance !== "undefined" ? currentBalance : 0;
             const newBal = payload.new_balance !== undefined ? Number(payload.new_balance) : baseBalance;
-            const activePlan = payload.plan_code || planCode;
+            const activePlan = normalizePlanCode(payload.plan_code) || planCode;
 
             if (typeof refreshAccountState === "function") {
               await refreshAccountState(newBal, activePlan);
             }
             applyPurchasedPlan(activePlan, payload);
-            setTimeout(syncVipFromDatabase, 800);
+            setTimeout(syncVipFromDatabase, 1200);
             showVipBanner(
               `تم تفعيل ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
               false
@@ -445,6 +475,7 @@
         }
 
         function runInit() {
+          captureInviteCode();
           syncRip();
           syncVipFromDatabase();
           hideEdgeFunctionWarning();
@@ -483,7 +514,7 @@
                   ev.stopImmediatePropagation();
                 }
                 hideEdgeFunctionWarning();
-                const plan = detectPlanFromElement(btn) || "VIP1";
+                const plan = detectPlanFromElement(btn);
                 window.buyVipPackage(btn, plan);
                 return;
               }
