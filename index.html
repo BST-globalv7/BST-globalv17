@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261222-vip-fix3"></script>
+    <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261222-vip-fix4"></script>
     <link rel="stylesheet" crossorigin href="./index-Cu22Gafu.css" />
   </head>
   <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
@@ -34,7 +34,7 @@
           VIP5: { level: 5, label: "VIP 5", price: 5000, dailyProfit: 500, days: 30, total30: 15000 },
           VIP6: { level: 6, label: "VIP 6", price: 10000, dailyProfit: 1000, days: 30, total30: 30000 },
           VIP7: { level: 7, label: "VIP 7", price: 25000, dailyProfit: 2500, days: 30, total30: 75000 },
-          VIP8: { level: 8, label: "VIP 8", price: 3000, dailyProfit: 300, days: 30, total30: 9000 },
+          VIP8: { level: 8, label: "VIP 8", price: 30000, dailyProfit: 3000, days: 30, total30: 90000 },
         };
 
         const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
@@ -116,11 +116,12 @@
 
         function findVipCard(code) {
           const target = code.toUpperCase();
+          const num = target.replace("VIP", "");
           const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const labelEl = els.find((el) => {
             if (el.closest("#bst-stats-card, #bst-vip-banner, #bst-deposit-debug")) return false;
-            const t = (el.textContent || "").trim().toUpperCase();
-            return t === target;
+            const t = (el.textContent || "").trim().toUpperCase().replace(/\s+/g, "");
+            return t === target || t === "VIP" + num;
           });
           if (!labelEl) return null;
           return labelEl.closest("section, article, [class*='rounded']") || labelEl.parentElement;
