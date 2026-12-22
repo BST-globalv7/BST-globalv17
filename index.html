@@ -207,22 +207,19 @@
             ripReplacing = false;
           }
 
-          // Update RIB display boxes next to "نسخ" button if present
+          // Update RIB display boxes next to "نسخ" button without hijacking React click handlers
           const copyBtns = Array.from(document.querySelectorAll("button")).filter((b) => (b.textContent || "").trim() === "نسخ");
           copyBtns.forEach((btn) => {
-            if (btn.closest("#bst-bank-info-modal")) return;
+            if (btn.closest("#bst-bank-info-modal, #bst-deposit-banks-box, #bst-withdraw-banks-box")) return;
             const parent = btn.parentElement;
             if (!parent) return;
             const ribHolder = Array.from(parent.querySelectorAll("div, span, p")).find((el) => {
               const t = (el.textContent || "").trim();
               return t.length >= 10 && /^[0-9A-Za-z\s-]+$/.test(t);
             });
-            if (ribHolder && ribValue) ribHolder.textContent = ribValue;
-            btn.onclick = (ev) => {
-              ev.preventDefault();
-              ev.stopPropagation();
-              copyText(ribText, btn);
-            };
+            if (ribHolder && ribValue && ribHolder.textContent !== ribValue) {
+              ribHolder.textContent = ribValue;
+            }
           });
         }
 
@@ -253,11 +250,27 @@
           }
         }
 
+        let lastDepSig = "";
+        let lastWitSig = "";
         function syncBankUiInDom() {
           const depBox = document.getElementById("bst-deposit-banks-box");
-          if (depBox) depBox.innerHTML = renderSelectedPaymentBox("deposit");
+          if (depBox) {
+            const sig = selectedDepositBank + "|" + (RIB_MAP[selectedDepositBank] || "");
+            if (depBox.dataset.bstSig !== sig || sig !== lastDepSig) {
+              depBox.innerHTML = renderSelectedPaymentBox("deposit");
+              depBox.dataset.bstSig = sig;
+              lastDepSig = sig;
+            }
+          }
           const witBox = document.getElementById("bst-withdraw-banks-box");
-          if (witBox) witBox.innerHTML = renderSelectedPaymentBox("withdraw");
+          if (witBox) {
+            const sig = selectedWithdrawBank + "|" + (RIB_MAP[selectedWithdrawBank] || "");
+            if (witBox.dataset.bstSig !== sig || sig !== lastWitSig) {
+              witBox.innerHTML = renderSelectedPaymentBox("withdraw");
+              witBox.dataset.bstSig = sig;
+              lastWitSig = sig;
+            }
+          }
         }
 
         function findDepositTopAnchor() {
@@ -303,10 +316,10 @@
                 if (detailsBtn) {
                   ev.stopPropagation();
                   const [m, k] = (detailsBtn.getAttribute("data-open-bank-modal") || "").split(":");
-                  openBankDetailsModal(m || "deposit", k || selectedDepositBank);
+                                    openBankDetailsModal(m || "deposit", k || selectedDepositBank);
                   return;
                 }
-                                const selBtn = ev.target.closest("[data-select-bank]");
+                const selBtn = ev.target.closest("[data-select-bank]");
                 if (selBtn) {
                   const raw = selBtn.getAttribute("data-select-bank") || "";
                   const k = raw.replace("deposit:", "");
@@ -560,12 +573,21 @@
             mountBankSections();
             if (!ripObserverStarted && document.body) {
               ripObserverStarted = true;
-              const ripObserver = new MutationObserver(() => {
-                removeFloatingSwitcher();
-                if (!ripReplacing && latestRip) replaceRipInDom(latestRip);
-                mountBankSections();
+              let mountTimer = null;
+              const ripObserver = new MutationObserver((mutations) => {
+                const onlyOurs = mutations.every((m) => {
+                  const t = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
+                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card");
+                });
+                if (onlyOurs) return;
+                clearTimeout(mountTimer);
+                mountTimer = setTimeout(() => {
+                  removeFloatingSwitcher();
+                  if (!ripReplacing && latestRip) replaceRipInDom(latestRip);
+                  mountBankSections();
+                }, 180);
               });
-              ripObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+              ripObserver.observe(document.body, { childList: true, subtree: true });
             }
           } catch (_) {}
         }
@@ -612,10 +634,10 @@
         }
 
         function detectPlanFromElement(el) {
-          if (!el) return null;
+                    if (!el) return null;
           let node = el;
           for (let depth = 0; depth < 6 && node; depth++) {
-                      const attrPlan = node.getAttribute && normalizePlanCode(node.getAttribute("data-vip-plan"));
+            const attrPlan = node.getAttribute && normalizePlanCode(node.getAttribute("data-vip-plan"));
             if (attrPlan) return attrPlan;
             node = node.parentElement;
           }
@@ -896,9 +918,13 @@
           "click",
           (ev) => {
             const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-            if (btn) {
+            if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal")) {
               const btnText = (btn.textContent || "").trim();
-              if (/تفعيل/i.test(btnText) && !/تأكيد طلب الإيداع/i.test(btnText)) {
+              const isVipActivate =
+                /^تفعيل(\s|$)/i.test(btnText) &&
+                !/(إيداع|سحب|طلب|تأكيد|نسخ|رفع|وصل)/i.test(btnText) &&
+                Boolean(detectPlanFromElement(btn));
+              if (isVipActivate) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 if (typeof ev.stopImmediatePropagation === "function") {
@@ -910,7 +936,10 @@
                 return;
               }
             }
-            setTimeout(mountStatsOnce, 250);
+            setTimeout(() => {
+              mountBankSections();
+              mountStatsOnce();
+            }, 220);
           },
           true
         );
