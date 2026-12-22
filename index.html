@@ -31,8 +31,10 @@
           VIP2: { level: 2, label: "VIP 2", price: 250, dailyProfit: 25, days: 30, total30: 750 },
           VIP3: { level: 3, label: "VIP 3", price: 400, dailyProfit: 40, days: 30, total30: 1200 },
           VIP4: { level: 4, label: "VIP 4", price: 750, dailyProfit: 75, days: 30, total30: 2250 },
-          VIP5: { level: 5, label: "VIP 5", price: 2500, dailyProfit: 250, days: 30, total30: 7500 },
-          VIP6: { level: 6, label: "VIP 6", price: 5000, dailyProfit: 500, days: 30, total30: 15000 },
+          VIP5: { level: 5, label: "VIP 5", price: 1000, dailyProfit: 100, days: 30, total30: 3000 },
+          VIP6: { level: 6, label: "VIP 6", price: 1500, dailyProfit: 150, days: 30, total30: 4500 },
+          VIP7: { level: 7, label: "VIP 7", price: 2000, dailyProfit: 200, days: 30, total30: 6000 },
+          VIP8: { level: 8, label: "VIP 8", price: 3000, dailyProfit: 300, days: 30, total30: 9000 },
         };
 
         const PRICE_TO_PLAN = {
@@ -40,8 +42,10 @@
           250: "VIP2",
           400: "VIP3",
           750: "VIP4",
-          2500: "VIP5",
-          5000: "VIP6",
+          1000: "VIP5",
+          1500: "VIP6",
+          2000: "VIP7",
+          3000: "VIP8",
         };
 
         let latestRip = "";
@@ -173,11 +177,11 @@
         }
 
         function normalizePlanCode(code) {
-          if (!code) return null;
+          if (code === null || code === undefined) return null;
           if (typeof code === "number" && VIP_CATALOG["VIP" + code]) return "VIP" + code;
-          const clean = String(code).toUpperCase().replace(/\s+/g, "");
+          const clean = String(code).toUpperCase().replace(/[^A-Z0-9]/g, "");
           if (VIP_CATALOG[clean]) return clean;
-          const match = clean.match(/VIP([1-9])/);
+          const match = clean.match(/^(?:VIP)?([1-8])$/);
           if (match) return "VIP" + match[1];
           return null;
         }
@@ -200,17 +204,24 @@
         function detectPlanFromElement(el) {
           if (!el) return null;
           let node = el;
-          for (let depth = 0; depth < 8 && node; depth++) {
+          for (let depth = 0; depth < 6 && node; depth++) {
+            const attrPlan =
+              normalizePlanCode(node.getAttribute && (node.getAttribute("data-vip-plan") || node.getAttribute("data-plan")));
+            if (attrPlan) return attrPlan;
+
             const rawText = (node.textContent || "").toUpperCase();
-            const matches = Array.from(rawText.matchAll(/\bVIP\s*([1-9])\b/g)).map((m) => "VIP" + m[1]);
+            const matches = Array.from(rawText.matchAll(/\bVIP\s*([1-8])\b/g)).map((m) => "VIP" + m[1]);
             const uniqueMatches = [...new Set(matches)];
 
             if (uniqueMatches.length === 1) {
               return uniqueMatches[0];
             }
+            if (uniqueMatches.length > 1) {
+              return null;
+            }
 
-            const priceMatch = rawText.match(/\b(100|250|400|750|2500|5000)(?:\.00)?\b/);
-            if (priceMatch && PRICE_TO_PLAN[Number(priceMatch[1])] && uniqueMatches.length === 0) {
+            const priceMatch = rawText.match(/\b(100|250|400|750|1000|1500|2000|3000)(?:\.00)?\b/);
+            if (priceMatch && PRICE_TO_PLAN[Number(priceMatch[1])]) {
               return PRICE_TO_PLAN[Number(priceMatch[1])];
             }
             node = node.parentElement;
@@ -238,7 +249,8 @@
             return;
           }
 
-          const code = normalizePlanCode(state.planCode) || "VIP1";
+          const code = normalizePlanCode(state.planCode);
+          if (!code) return;
           const catalog = VIP_CATALOG[code] || {};
           const label = state.label || catalog.label || code;
           const price = Number(state.price ?? catalog.price ?? 0);
@@ -258,15 +270,9 @@
         }
 
         function setSingleActivePlan(planCode, serverData) {
-          const code = normalizePlanCode(planCode) || "VIP1";
-          const catalog = VIP_CATALOG[code] || {
-            level: 1,
-            label: code,
-            price: 0,
-            dailyProfit: 0,
-            days: 30,
-            total30: 0,
-          };
+          const code = normalizePlanCode(planCode);
+          if (!code) return;
+          const catalog = VIP_CATALOG[code];
 
           const state = {
             planCode: code,
@@ -300,7 +306,7 @@
             for (const table of SUBSCRIPTIONS_TABLES) {
               const url =
                 `${SUPABASE_URL}/rest/v1/${table}` +
-                `?select=*&user_id=eq.${encodeURIComponent(auth.userId)}&status=eq.active&order=created_at.desc&limit=1`;
+                `?select=*&user_id=eq.${encodeURIComponent(auth.userId)}&status=eq.active&order=id.desc&limit=1`;
               const res = await fetch(url, {
                 headers: {
                   apikey: SUPABASE_ANON_KEY,
@@ -362,7 +368,6 @@
             return;
           }
 
-          const catalogItem = VIP_CATALOG[planCode] || { level: 1, label: planCode };
           const oldText = btn ? btn.textContent : "";
           vipPurchaseInFlight = true;
           if (btn) {
@@ -371,10 +376,7 @@
           }
 
           try {
-            let rpcResult = await callRpc("buy_vip_package", { p_plan_code: planCode }, token);
-            if (!rpcResult.ok) {
-              rpcResult = await callRpc("activate_vip_package", { p_level: catalogItem.level }, token);
-            }
+            const rpcResult = await callRpc("buy_vip_package", { p_plan_code: planCode }, token);
 
             if (!rpcResult.ok) {
               const errMsg =
