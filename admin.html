@@ -112,6 +112,18 @@
     </div>
 
     <div class="box">
+      <h2>إدارة أرقام RIB للبنوك</h2>
+      <label for="ribCihInput">RIB بنك CIH Bank (rib_cih)</label>
+      <input id="ribCihInput" type="text" dir="ltr" placeholder="مثال: 230810..." />
+      <label for="ribBaridInput">RIB بريد البنك (rib_albarid_bank)</label>
+      <input id="ribBaridInput" type="text" dir="ltr" placeholder="مثال: 350810..." />
+      <label for="ribWafaInput">RIB التجاري وفا بنك (rib_wafa_cash)</label>
+      <input id="ribWafaInput" type="text" dir="ltr" placeholder="مثال: 007810..." />
+      <button id="saveRibsBtn" type="button">حفظ أرقام RIB للبنوك</button>
+      <button id="refreshRibsBtn" class="secondary" type="button">إعادة تحميل RIB من قاعدة البيانات</button>
+      <div id="ribsMsg" class="msg hidden"></div>
+    </div>
+        <div class="box">
       <h2>إضافة رصيد</h2>
       <label for="userId">البريد الإلكتروني أو معرّف المستخدم (Email / UUID)</label>
       <input id="userId" type="text" placeholder="player@example.com أو UUID" />
@@ -221,6 +233,52 @@
       return data;
     }
 
+    async function loadBankRibs() {
+      const ribsMsg = document.getElementById("ribsMsg");
+      try {
+        const rows = await sbFetch(
+          "/rest/v1/site_settings?key=in.(rib_cih,rib_albarid_bank,rib_wafa_cash)&select=key,value"
+        );
+        const map = { rib_cih: "", rib_albarid_bank: "", rib_wafa_cash: "" };
+        if (Array.isArray(rows)) {
+          rows.forEach((r) => {
+            if (r && r.key in map) map[r.key] = String(r.value || "").trim();
+          });
+        }
+        document.getElementById("ribCihInput").value = map.rib_cih;
+        document.getElementById("ribBaridInput").value = map.rib_albarid_bank;
+        document.getElementById("ribWafaInput").value = map.rib_wafa_cash;
+      } catch (err) {
+        showMsg(ribsMsg, "تعذر جلب أرقام RIB: " + err.message);
+      }
+    }
+
+    async function saveBankRibs() {
+      const ribsMsg = document.getElementById("ribsMsg");
+      const cihVal = document.getElementById("ribCihInput").value.trim();
+      const baridVal = document.getElementById("ribBaridInput").value.trim();
+      const wafaVal = document.getElementById("ribWafaInput").value.trim();
+
+      try {
+        showMsg(ribsMsg, "جاري حفظ أرقام RIB...");
+        const payload = [
+          { key: "rib_cih", value: cihVal },
+          { key: "rib_albarid_bank", value: baridVal },
+          { key: "rib_wafa_cash", value: wafaVal }
+        ];
+        await sbFetch("/rest/v1/site_settings?on_conflict=key", {
+          method: "POST",
+          headers: {
+            "Prefer": "resolution=merge-duplicates,return=representation"
+          },
+          body: JSON.stringify(payload)
+        });
+        showMsg(ribsMsg, "تم حفظ أرقام RIB للبنوك الثلاثة بنجاح في قاعدة البيانات.");
+      } catch (err) {
+        showMsg(ribsMsg, "تعذر حفظ أرقام RIB: " + err.message);
+      }
+    }
+
     document.getElementById("loginBtn").addEventListener("click", async () => {
       const loginMsg = document.getElementById("loginMsg");
       const email = document.getElementById("email").value.trim();
@@ -240,7 +298,7 @@
         accessToken = data.access_token;
         document.getElementById("loginBox").classList.add("hidden");
         document.getElementById("panelBox").classList.remove("hidden");
-        await Promise.all([loadWithdrawals(), loadDeposits(), loadApprovedOrders(), loadVipStats()]);
+        await Promise.all([loadBankRibs(), loadWithdrawals(), loadDeposits(), loadApprovedOrders(), loadVipStats()]);
       } catch (err) {
         showMsg(loginMsg, "خطأ في الدخول: " + err.message);
       }
@@ -565,6 +623,8 @@
       }
     }
 
+    document.getElementById("saveRibsBtn").addEventListener("click", saveBankRibs);
+    document.getElementById("refreshRibsBtn").addEventListener("click", loadBankRibs);
     document.getElementById("refreshVipStatsBtn").addEventListener("click", loadVipStats);
     document.getElementById("refreshBtn").addEventListener("click", loadWithdrawals);
     document.getElementById("refreshDepositsBtn").addEventListener("click", loadDeposits);
