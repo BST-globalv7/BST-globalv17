@@ -27,26 +27,15 @@
         const SUBSCRIPTIONS_TABLES = ["vip_subscriptions", "user_vip_subscriptions", "subscriptions"];
 
         const VIP_CATALOG = {
-          VIP1: { level: 1, label: "VIP 1", price: 100, dailyProfit: 10, days: 30, total30: 300 },
-          VIP2: { level: 2, label: "VIP 2", price: 250, dailyProfit: 25, days: 30, total30: 750 },
-          VIP3: { level: 3, label: "VIP 3", price: 400, dailyProfit: 40, days: 30, total30: 1200 },
-          VIP4: { level: 4, label: "VIP 4", price: 750, dailyProfit: 75, days: 30, total30: 2250 },
-          VIP5: { level: 5, label: "VIP 5", price: 1000, dailyProfit: 100, days: 30, total30: 3000 },
-          VIP6: { level: 6, label: "VIP 6", price: 1500, dailyProfit: 150, days: 30, total30: 4500 },
-          VIP7: { level: 7, label: "VIP 7", price: 2000, dailyProfit: 200, days: 30, total30: 6000 },
+          VIP1: { level: 1, label: "VIP 1", price: 200, dailyProfit: 20, days: 30, total30: 600 },
+          VIP2: { level: 2, label: "VIP 2", price: 500, dailyProfit: 50, days: 30, total30: 1500 },
+          VIP3: { level: 3, label: "VIP 3", price: 1000, dailyProfit: 100, days: 30, total30: 3000 },
+          VIP4: { level: 4, label: "VIP 4", price: 2500, dailyProfit: 250, days: 30, total30: 7500 },
+          VIP5: { level: 5, label: "VIP 5", price: 5000, dailyProfit: 500, days: 30, total30: 15000 },
+          VIP6: { level: 6, label: "VIP 6", price: 10000, dailyProfit: 1000, days: 30, total30: 30000 },
+          VIP7: { level: 7, label: "VIP 7", price: 25000, dailyProfit: 2500, days: 30, total30: 75000 },
           VIP8: { level: 8, label: "VIP 8", price: 3000, dailyProfit: 300, days: 30, total30: 9000 },
         };
-
-        const PRICE_TO_PLAN_ORDERED = [
-          [3000, "VIP8"],
-          [2000, "VIP7"],
-          [1500, "VIP6"],
-          [1000, "VIP5"],
-          [750, "VIP4"],
-          [400, "VIP3"],
-          [250, "VIP2"],
-          [100, "VIP1"],
-        ];
 
         let latestRip = "";
         let ripObserverStarted = false;
@@ -54,11 +43,12 @@
         let countdownStarted = false;
         let dbSyncInFlight = false;
         let vipPurchaseInFlight = false;
+        let lastPurchaseAt = 0;
+        let activeRequestSeq = 0;
 
         function captureInviteCode() {
           try {
-            const url = window.location.href;
-            const match = url.match(/[?&]invite=([0-9A-Za-z_-]+)/);
+            const match = window.location.href.match(/[?&]invite=([0-9A-Za-z_-]+)/);
             if (match && match[1]) {
               localStorage.setItem("bst_referral_code", match[1]);
               return match[1];
@@ -69,8 +59,9 @@
           }
         }
 
-        function showVipBanner(msg, isError) {
+        function showVipBanner(msg, isError, seq) {
           if (!document.body) return;
+          if (typeof seq === "number" && seq < activeRequestSeq) return;
           let box = document.getElementById("bst-vip-banner");
           if (!box) {
             box = document.createElement("div");
@@ -109,8 +100,7 @@
 
         function hideEdgeFunctionWarning() {
           if (!document.body) return;
-          const candidates = document.querySelectorAll("div, p, span");
-          candidates.forEach((el) => {
+          document.querySelectorAll("div, p, span").forEach((el) => {
             if (el.id === "bst-vip-banner" || el.id === "bst-deposit-debug" || el.id === "bst-stats-card") return;
             if (el.children.length > 2) return;
             const text = (el.textContent || "").trim();
@@ -145,9 +135,6 @@
         }
 
         async function syncRip() {
-          if (!SUPABASE_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.startsWith("YOUR_") || SUPABASE_ANON_KEY.startsWith("YOUR_")) {
-            return;
-          }
           try {
             const url = `${SUPABASE_URL}/rest/v1/payment_settings?select=rip_number&order=id.desc&limit=1`;
             const res = await fetch(url, {
@@ -195,8 +182,7 @@
           const clean = String(code).toUpperCase().replace(/[^A-Z0-9]/g, "");
           if (VIP_CATALOG[clean]) return clean;
           const match = clean.match(/^(?:VIP)?([1-8])$/);
-          if (match) return "VIP" + match[1];
-          return null;
+          return match ? "VIP" + match[1] : null;
         }
 
         function loadActivePlan() {
@@ -216,8 +202,9 @@
 
         function detectPlanFromElement(el) {
           if (!el) return null;
+          const card = el.closest("article, [data-vip-plan], [data-plan], [data-level]") || el.parentElement;
           let node = el;
-          for (let depth = 0; depth < 7 && node; depth++) {
+          for (let depth = 0; depth < 4 && node; depth++) {
             const attrPlan =
               node.getAttribute &&
               normalizePlanCode(
@@ -226,18 +213,14 @@
                   node.getAttribute("data-level")
               );
             if (attrPlan) return attrPlan;
-
-            const rawText = (node.textContent || "").toUpperCase();
-            const vipMatches = Array.from(rawText.matchAll(/\bVIP\s*([1-8])\b/g)).map((m) => "VIP" + m[1]);
-            const uniqueVip = [...new Set(vipMatches)];
-            if (uniqueVip.length === 1) return uniqueVip[0];
-
-            for (const [price, code] of PRICE_TO_PLAN_ORDERED) {
-              if (new RegExp(`\\b${price}(?:\\.00)?\\b`).test(rawText)) {
-                return code;
-              }
-            }
             node = node.parentElement;
+          }
+
+          if (card) {
+            const rawText = (card.textContent || "").toUpperCase();
+            const matches = Array.from(rawText.matchAll(/\bVIP\s*([1-8])\b/g)).map((m) => "VIP" + m[1]);
+            const unique = [...new Set(matches)];
+            if (unique.length === 1) return unique[0];
           }
           return null;
         }
@@ -265,7 +248,7 @@
           const code = normalizePlanCode(state.planCode);
           if (!code) return;
           const catalog = VIP_CATALOG[code] || {};
-          const label = state.label || catalog.label || code;
+          const label = catalog.label || code;
           const price = Number(state.price ?? catalog.price ?? 0);
           const dailyProfit = Number(state.dailyProfit ?? catalog.dailyProfit ?? 0);
           const days = Number(state.days ?? catalog.days ?? 30);
@@ -288,11 +271,10 @@
           const state = {
             planCode: code,
             level: catalog.level,
-            label: (serverData && serverData.plan_label) || catalog.label,
-            price: serverData && serverData.price !== undefined ? Number(serverData.price) : catalog.price,
-            dailyProfit:
-              serverData && serverData.daily_profit !== undefined ? Number(serverData.daily_profit) : catalog.dailyProfit,
-            days: serverData && serverData.days !== undefined ? Number(serverData.days) : catalog.days,
+            label: catalog.label,
+            price: catalog.price,
+            dailyProfit: catalog.dailyProfit,
+            days: catalog.days,
             todayProfit:
               serverData && serverData.today_profit !== undefined ? Number(serverData.today_profit) : catalog.dailyProfit,
             totalRevenue:
@@ -307,8 +289,9 @@
           renderStatsValues(state);
         }
 
-        async function syncVipFromDatabase() {
+        async function syncVipFromDatabase(force) {
           if (dbSyncInFlight || vipPurchaseInFlight) return;
+          if (!force && Date.now() - lastPurchaseAt < 4000) return;
           const auth = extractAuthInfo();
           if (!auth) return;
 
@@ -333,10 +316,6 @@
                 );
                 if (!rawPlan) continue;
                 setSingleActivePlan(rawPlan, {
-                  plan_label: row.plan_label,
-                  price: row.price ?? row.amount,
-                  daily_profit: row.daily_profit,
-                  days: row.days ?? row.duration_days,
                   today_profit: row.today_profit ?? row.daily_profit,
                   total_revenue: row.total_revenue ?? row.total_profit,
                 });
@@ -365,21 +344,20 @@
 
         window.buyVipPackage = async function buyVipPackage(btn, explicitPlanCode) {
           if (vipPurchaseInFlight) return;
+          const seq = ++activeRequestSeq;
           const auth = extractAuthInfo();
           const token = auth && auth.token;
           if (!token) {
-            showVipBanner("سجّل دخولك أولاً لتغيير الباقة.", true);
+            showVipBanner("سجّل دخولك أولاً لتغيير الباقة.", true, seq);
             return;
           }
 
-          const detected = explicitPlanCode || detectPlanFromElement(btn);
-          const planCode = normalizePlanCode(detected);
+          const planCode = normalizePlanCode(explicitPlanCode || detectPlanFromElement(btn));
           if (!planCode || !VIP_CATALOG[planCode]) {
-            showVipBanner("تعذر تحديد رقم الباقة من البطاقة.", true);
+            showVipBanner("تعذر تحديد رقم الباقة من البطاقة.", true, seq);
             return;
           }
 
-          const expectedPrice = VIP_CATALOG[planCode].price;
           const oldText = btn ? btn.textContent : "";
           vipPurchaseInFlight = true;
           if (btn) {
@@ -389,7 +367,6 @@
 
           try {
             const rpcResult = await callRpc("buy_vip_package", { p_plan_code: planCode }, token);
-
             if (!rpcResult.ok) {
               const errMsg =
                 (rpcResult.data && (rpcResult.data.message || rpcResult.data.msg || rpcResult.data.error)) ||
@@ -399,26 +376,21 @@
             }
 
             clearDepositDebug();
+            lastPurchaseAt = Date.now();
             const payload = Array.isArray(rpcResult.data) ? rpcResult.data[0] || {} : rpcResult.data || {};
-            const baseBalance = typeof window.currentBalance === "number" ? window.currentBalance : 0;
-            const newBal = payload.new_balance !== undefined ? Number(payload.new_balance) : baseBalance;
             const activePlan = normalizePlanCode(payload.plan_code || payload.level) || planCode;
+            const hasNewBal = payload.new_balance !== undefined && payload.new_balance !== null;
+            const newBal = hasNewBal ? Number(payload.new_balance) : null;
 
-            if (payload.new_balance !== undefined && baseBalance - newBal === 100 && expectedPrice > 100) {
-              showDepositDebug(`Warning: deducted 100 instead of ${expectedPrice} for ${activePlan}`);
-            }
-
-            if (typeof window.refreshAccountState === "function") {
+            if (hasNewBal && typeof window.refreshAccountState === "function") {
               await window.refreshAccountState(newBal, activePlan);
             }
             setSingleActivePlan(activePlan, payload);
-            setTimeout(syncVipFromDatabase, 1200);
-            showVipBanner(
-              `تم تغيير الباقة إلى ${activePlan} بنجاح — الرصيد الجديد: ${Number(newBal || 0).toFixed(2)}`,
-              false
-            );
+
+            const balText = hasNewBal ? ` — الرصيد الجديد: ${newBal.toFixed(2)}` : "";
+            showVipBanner(`تم تغيير الباقة إلى ${VIP_CATALOG[activePlan].label} بنجاح${balText}`, false, seq);
           } catch (err) {
-            showVipBanner("تعذر تغيير الباقة: " + (err && err.message ? err.message : "خطأ غير معروف"), true);
+            showVipBanner("تعذر تغيير الباقة: " + (err && err.message ? err.message : "خطأ غير معروف"), true, seq);
           } finally {
             vipPurchaseInFlight = false;
             if (btn) {
@@ -508,34 +480,15 @@
           vip1Card.parentElement.insertBefore(card, vip1Card);
           renderStatsValues();
           startResetCountdown();
-          syncVipFromDatabase();
+          syncVipFromDatabase(true);
         }
 
         function runInit() {
           captureInviteCode();
           syncRip();
-          syncVipFromDatabase();
+          syncVipFromDatabase(true);
           hideEdgeFunctionWarning();
           if (typeof window.hideEdgeWarning === "function") window.hideEdgeWarning();
-          if (typeof window.refreshAccountState === "function") window.refreshAccountState();
-        }
-
-        if (window.fetch) {
-          const origFetch = window.fetch.bind(window);
-          window.fetch = async function (input, init) {
-            const url = typeof input === "string" ? input : (input && input.url) || "";
-            const res = await origFetch(input, init);
-            if (
-              url.includes("supabase.co") &&
-              !res.ok &&
-              (url.includes("deposit") || url.includes("storage") || url.includes("rpc"))
-            ) {
-              const clone = res.clone();
-              const bodyText = await clone.text().catch(() => "");
-              showDepositDebug(`${res.status} ${url.split("supabase.co")[1]} -> ${bodyText.slice(0, 180)}`);
-            }
-            return res;
-          };
         }
 
         document.addEventListener(
