@@ -5,164 +5,453 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>لوحة الإدارة - BST</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; padding: 20px; background: #0d1017; color: #eef2f7; }
-    .box { max-width: 680px; margin: 0 auto; background: #161b26; border: 1px solid #283144; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
-    h2 { margin: 0 0 14px; font-size: 19px; color: #f7c948; }
-    label { display: block; margin: 10px 0 6px; font-size: 14px; color: #c7d1e0; }
-    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #323d54; background: #0e131c; color: #fff; font-size: 15px; }
-    button { width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 10px; background: #f7c948; color: #111; font-weight: 700; font-size: 15px; cursor: pointer; }
-    button.secondary { background: #283144; color: #fff; margin-top: 8px; }
-    .msg { margin-top: 12px; padding: 12px; border-radius: 10px; background: #111622; border: 1px solid #2c374d; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+    :root {
+      --bg-void: #070709;
+      --bg-panel: #121216;
+      --bg-card: #18181f;
+      --bg-card-hover: #202029;
+      --border-gold: rgba(245, 196, 67, 0.35);
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --gold: #f5c443;
+      --gold-bright: #ffd966;
+      --gold-dim: rgba(245, 196, 67, 0.14);
+      --text-main: #f6f4ee;
+      --text-muted: #b6b0a2;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      padding: 18px 14px 44px;
+      background:
+        radial-gradient(circle at top center, rgba(245, 196, 67, 0.12), transparent 45%),
+        var(--bg-void);
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+
+    .container { max-width: 720px; margin: 0 auto; }
+
+    .box {
+      background: linear-gradient(180deg, #16161c 0%, #0e0e12 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      color: var(--gold-bright);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    label { display: block; margin: 10px 0 6px; font-size: 13px; color: var(--text-muted); }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 196, 67, 0.28);
+      background: #09090c;
+      color: var(--text-main);
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(245, 196, 67, 0.16); }
+
+    button {
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--gold-bright), #c99214);
+      color: #09090b;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    button:hover { filter: brightness(1.06); }
+    button:active { transform: scale(0.99); }
+
+    button.secondary {
+      background: #14141a;
+      color: var(--gold-bright);
+      border: 1px solid var(--border-gold);
+      font-weight: 700;
+    }
+
+    .msg {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #0a0a0d;
+      border: 1px solid rgba(245, 196, 67, 0.25);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
     .hidden { display: none; }
-    .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-    .stat-card { border: 1px solid #283144; border-radius: 10px; padding: 12px; background: #111622; }
-    .stat-label { font-size: 12px; color: #9fb0c7; }
-    .stat-value { margin-top: 6px; font-size: 18px; font-weight: 700; color: #f7c948; }
-    .stat-sub { margin-top: 4px; font-size: 12px; color: #c7d1e0; }
-    .vip-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-    .vip-table th, .vip-table td { border: 1px solid #283144; padding: 10px; text-align: right; }
-    .vip-table th { background: #111622; color: #f7c948; }
-    .row { border: 1px solid #283144; border-radius: 10px; padding: 12px; margin-top: 10px; background: #111622; }
+
+    .vip-hero-card {
+      background: linear-gradient(180deg, #1b1913 0%, #0d0d10 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+
+    .vip-hero-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(245, 196, 67, 0.22);
+    }
+
+    .vip-hero-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+
+    .vip-hero-title .bar {
+      width: 3px;
+      height: 22px;
+      background: var(--gold);
+      border-radius: 4px;
+    }
+
+    .vip-top-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-box {
+      background: #101015;
+      border: 1px solid rgba(245, 196, 67, 0.28);
+      border-radius: 12px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .kpi-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 17px; font-weight: 800; color: var(--gold-bright); }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+    .vip-dual-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .vip-sub-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #0c0c10;
+      border: 1px solid rgba(245, 196, 67, 0.25);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 13px;
+    }
+
+    .vip-sub-table th {
+      background: rgba(245, 196, 67, 0.14);
+      color: var(--gold-bright);
+      padding: 9px 8px;
+      font-weight: 800;
+      border-bottom: 1px solid rgba(245, 196, 67, 0.25);
+      text-align: center;
+    }
+
+    .vip-sub-table td {
+      padding: 8px 8px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+    }
+
+    .vip-sub-table tr:last-child td { border-bottom: 0; }
+    .vip-tier-badge { color: var(--gold); font-weight: 800; }
+
+    .mini-refresh-btn {
+      width: auto;
+      margin-top: 0;
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .section-accordion {
+      background: linear-gradient(180deg, #181713 0%, #0d0d10 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 16px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      margin: 0;
+      padding: 15px 16px;
+      background: transparent;
+      color: var(--text-main);
+      border: 0;
+      border-radius: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: right;
+    }
+    .accordion-trigger:hover { background: rgba(245, 196, 67, 0.07); filter: none; }
+
+    .accordion-right { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+    .accordion-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: var(--gold-dim); border: 1px solid var(--border-gold);
+      color: var(--gold-bright); display: grid; place-items: center; font-size: 18px; flex-shrink: 0;
+    }
+
+    .accordion-divider { width: 2px; height: 24px; background: var(--gold); border-radius: 2px; flex-shrink: 0; }
+    .accordion-title { font-size: 16px; font-weight: 800; color: var(--text-main); }
+
+    .accordion-counter {
+      background: #09090c; border: 1px solid var(--border-gold); border-radius: 10px;
+      padding: 6px 12px; text-align: center; min-width: 88px; flex-shrink: 0;
+    }
+    .accordion-counter .c-label { font-size: 11px; color: var(--text-muted); }
+    .accordion-counter .c-val { font-size: 16px; font-weight: 800; color: var(--gold-bright); margin-top: 2px; }
+
+    .accordion-body { padding: 0 16px 16px; border-top: 1px solid rgba(245, 196, 67, 0.16); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .stat-card { border: 1px solid rgba(245, 196, 67, 0.25); border-radius: 12px; padding: 12px; background: #0d0d11; }
+    .stat-label { font-size: 12px; color: var(--text-muted); }
+    .stat-value { margin-top: 6px; font-size: 17px; font-weight: 800; color: var(--gold-bright); }
+    .stat-sub { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+
+    .row { border: 1px solid rgba(245, 196, 67, 0.22); border-radius: 12px; padding: 12px; margin-top: 10px; background: #0c0c10; }
     .row div { margin-top: 4px; font-size: 14px; word-break: break-word; }
     .row-actions { display: flex; gap: 8px; margin-top: 10px; }
-    .row-actions button { margin-top: 0; padding: 9px; font-size: 13px; }
-    .approve { background: #22c55e; color: #07130b; }
-    .reject { background: #ef4444; color: #fff; }
+    .row-actions button { margin-top: 0; padding: 10px; font-size: 13px; }
+    .approve { background: var(--green); color: #07130b; }
+    .reject { background: var(--red); color: #fff; }
     .badge-ok { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.16); color: #4ade80; font-size: 12px; font-weight: 700; }
-    a.receipt-link { color: #f7c948; text-decoration: underline; }
+    a.receipt-link { color: var(--gold-bright); text-decoration: underline; }
+
     .highlight-rib {
-      display: inline-block;
-      margin-top: 4px;
-      padding: 4px 8px;
-      border-radius: 6px;
-      background: rgba(56, 189, 248, 0.16);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      color: #7dd3fc;
-      font-weight: 700;
+      display: inline-block; margin-top: 4px; padding: 4px 8px; border-radius: 6px;
+      background: rgba(245, 196, 67, 0.14); border: 1px solid rgba(245, 196, 67, 0.45);
+      color: var(--gold-bright); font-weight: 700;
     }
+
     .highlight-tx {
-      display: inline-block;
-      margin-top: 4px;
-      padding: 4px 8px;
-      border-radius: 6px;
-      background: rgba(251, 146, 60, 0.16);
-      border: 1px solid rgba(251, 146, 60, 0.45);
-      color: #fdba74;
-      font-weight: 700;
+      display: inline-block; margin-top: 4px; padding: 4px 8px; border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f6f4ee; font-weight: 700;
     }
-    @media (max-width: 600px) { .stats-grid { grid-template-columns: 1fr; } }
+
+    @media (max-width: 620px) {
+      .vip-top-kpis, .stats-grid { grid-template-columns: 1fr; }
+      .vip-dual-grid { grid-template-columns: 1fr; }
+      .accordion-title { font-size: 14px; }
+    }
   </style>
 </head>
 <body>
+  <div class="container">
+    <div id="loginBox" class="box">
+      <h2>👑 تسجيل دخول الإدارة</h2>
+      <label for="email">البريد الإلكتروني للإدارة</label>
+      <input id="email" type="email" autocomplete="username" placeholder="admin@example.com" />
+      <label for="password">كلمة المرور</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+      <button id="loginBtn" type="button">دخول</button>
+      <div id="loginMsg" class="msg hidden"></div>
+    </div>
 
-  <div id="loginBox" class="box">
-    <h2>تسجيل دخول الإدارة</h2>
-    <label for="email">البريد الإلكتروني للإدارة</label>
-    <input id="email" type="email" autocomplete="username" placeholder="admin@example.com" />
-    <label for="password">كلمة المرور</label>
-    <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
-    <button id="loginBtn" type="button">دخول</button>
-    <div id="loginMsg" class="msg hidden"></div>
-  </div>
+    <div id="panelBox" class="hidden">
+      <div class="vip-hero-card">
+        <div class="vip-hero-header">
+          <div class="vip-hero-title">
+            <span class="bar"></span>
+            <span>إحصائيات باقات VIP</span>
+            <span>👑</span>
+          </div>
+          <button id="refreshVipStatsBtn" class="secondary mini-refresh-btn" type="button">تحديث</button>
+        </div>
 
-  <div id="panelBox" class="hidden">
-    <div class="box">
-      <h2>ملخص الطلبات المقبولة</h2>
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">مجموع الإيداعات المقبولة</div>
-          <div id="totalDepositsSum" class="stat-value">0</div>
-          <div id="totalDepositsCount" class="stat-sub">0 طلب</div>
+        <div class="vip-top-kpis">
+          <div class="kpi-box">
+            <div class="kpi-label">إجمالي المشتركين</div>
+            <div id="vipTotalUsers" class="kpi-value">0</div>
+            <div class="kpi-sub">مميزون عبر الباقات</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">الاشتراكات النشطة</div>
+            <div id="vipTotalActive" class="kpi-value">0</div>
+            <div class="kpi-sub">حالة active</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">مجموع مبالغ الباقات</div>
+            <div id="vipTotalAmount" class="kpi-value">0</div>
+            <div class="kpi-sub">إجمالي الاشتراكات</div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">مجموع السحوبات المقبولة</div>
-          <div id="totalWithdrawalsSum" class="stat-value">0</div>
-          <div id="totalWithdrawalsCount" class="stat-sub">0 طلب</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">الفرق (إيداع - سحب)</div>
-          <div id="netApprovedSum" class="stat-value">0</div>
-          <div class="stat-sub">من الطلبات المقبولة</div>
+        <div id="vipStatsTableWrap"></div>
+      </div>
+
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="ribBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">🏦</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">إدارة أرقام RIB للبنوك</span>
+          </span>
+        </button>
+        <div id="ribBody" class="accordion-body hidden">
+          <label for="ribCihInput">RIB بنك CIH Bank (rib_cih)</label>
+          <input id="ribCihInput" type="text" dir="ltr" placeholder="مثال: 230810..." />
+          <label for="ribBaridInput">RIB بريد البنك (rib_albarid_bank)</label>
+          <input id="ribBaridInput" type="text" dir="ltr" placeholder="مثال: 350810..." />
+          <label for="ribWafaInput">RIB التجاري وفا بنك (rib_wafa_cash)</label>
+          <input id="ribWafaInput" type="text" dir="ltr" placeholder="مثال: 007810..." />
+          <button id="saveRibsBtn" type="button">حفظ أرقام RIB للبنوك</button>
+          <button id="refreshRibsBtn" class="secondary" type="button">إعادة تحميل RIB من قاعدة البيانات</button>
+          <div id="ribsMsg" class="msg hidden"></div>
         </div>
       </div>
-    </div>
 
-    <div class="box">
-      <h2>إحصاءات الباقات VIP</h2>
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">إجمالي المشتركين (مميزون)</div>
-          <div id="vipTotalUsers" class="stat-value">0</div>
-          <div class="stat-sub">عبر جميع الباقات</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">الاشتراكات النشطة</div>
-          <div id="vipTotalActive" class="stat-value">0</div>
-          <div class="stat-sub">حالة active</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">مجموع مبالغ الباقات</div>
-          <div id="vipTotalAmount" class="stat-value">0</div>
-          <div class="stat-sub">إجمالي الاشتراكات</div>
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="depositAddBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">👛</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">إضافة رصيد</span>
+          </span>
+        </button>
+        <div id="depositAddBody" class="accordion-body hidden">
+          <label for="userId">البريد الإلكتروني أو معرّف المستخدم (Email / UUID)</label>
+          <input id="userId" type="text" placeholder="player@example.com أو UUID" />
+          <label for="amount">المبلغ</label>
+          <input id="amount" type="number" step="0.01" placeholder="500" />
+          <button id="depositBtn" type="button">إضافة رصيد</button>
+          <div id="depositMsg" class="msg hidden"></div>
         </div>
       </div>
-      <button id="refreshVipStatsBtn" class="secondary" type="button">تحديث إحصاءات الباقات</button>
-      <div id="vipStatsTableWrap"></div>
-    </div>
 
-    <div class="box">
-      <h2>إدارة أرقام RIB للبنوك</h2>
-      <label for="ribCihInput">RIB بنك CIH Bank (rib_cih)</label>
-      <input id="ribCihInput" type="text" dir="ltr" placeholder="مثال: 230810..." />
-      <label for="ribBaridInput">RIB بريد البنك (rib_albarid_bank)</label>
-      <input id="ribBaridInput" type="text" dir="ltr" placeholder="مثال: 350810..." />
-      <label for="ribWafaInput">RIB التجاري وفا بنك (rib_wafa_cash)</label>
-      <input id="ribWafaInput" type="text" dir="ltr" placeholder="مثال: 007810..." />
-      <button id="saveRibsBtn" type="button">حفظ أرقام RIB للبنوك</button>
-      <button id="refreshRibsBtn" class="secondary" type="button">إعادة تحميل RIB من قاعدة البيانات</button>
-      <div id="ribsMsg" class="msg hidden"></div>
-    </div>
-        <div class="box">
-      <h2>إضافة رصيد</h2>
-      <label for="userId">البريد الإلكتروني أو معرّف المستخدم (Email / UUID)</label>
-      <input id="userId" type="text" placeholder="player@example.com أو UUID" />
-      <label for="amount">المبلغ</label>
-      <input id="amount" type="number" step="0.01" placeholder="500" />
-      <button id="depositBtn" type="button">إضافة رصيد</button>
-      <div id="depositMsg" class="msg hidden"></div>
-    </div>
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="withdrawalsBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">⤴️</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">طلبات السحب المعلقة</span>
+          </span>
+          <span class="accordion-counter">
+            <div class="c-label">عدد الطلبات</div>
+            <div id="withdrawalsCount" class="c-val">0</div>
+          </span>
+        </button>
+        <div id="withdrawalsBody" class="accordion-body hidden">
+          <button id="refreshBtn" class="secondary" type="button">تحديث القائمة</button>
+          <div id="withdrawalsActionMsg" class="msg hidden"></div>
+          <div id="withdrawalsList"></div>
+        </div>
+      </div>
 
-    <div class="box">
-      <h2>طلبات السحب المعلّقة</h2>
-      <button id="refreshBtn" class="secondary" type="button">تحديث القائمة</button>
-      <div id="withdrawalsActionMsg" class="msg hidden"></div>
-      <div id="withdrawalsList"></div>
-    </div>
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="depositsBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">⤵️</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">طلبات الإيداع المعلقة</span>
+          </span>
+          <span class="accordion-counter">
+            <div class="c-label">عدد الطلبات</div>
+            <div id="depositsCount" class="c-val">0</div>
+          </span>
+        </button>
+        <div id="depositsBody" class="accordion-body hidden">
+          <button id="refreshDepositsBtn" class="secondary" type="button">تحديث قائمة الإيداعات</button>
+          <div id="depositsActionMsg" class="msg hidden"></div>
+          <div id="depositsList"></div>
+        </div>
+      </div>
 
-    <div class="box">
-      <h2>طلبات الإيداع المعلّقة</h2>
-      <button id="refreshDepositsBtn" class="secondary" type="button">تحديث قائمة الإيداعات</button>
-      <div id="depositsActionMsg" class="msg hidden"></div>
-      <div id="depositsList"></div>
-    </div>
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="approvedBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">📄</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">سجل الطلبات المقبولة (إيداع + سحب)</span>
+          </span>
+          <span class="accordion-counter">
+            <div class="c-label">إجمالي السجلات</div>
+            <div id="approvedTotalCount" class="c-val">0</div>
+          </span>
+        </button>
+        <div id="approvedBody" class="accordion-body hidden">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">مجموع الإيداعات المقبولة</div>
+              <div id="totalDepositsSum" class="stat-value">0</div>
+              <div id="totalDepositsCount" class="stat-sub">0 طلب</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">مجموع السحوبات المقبولة</div>
+              <div id="totalWithdrawalsSum" class="stat-value">0</div>
+              <div id="totalWithdrawalsCount" class="stat-sub">0 طلب</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">الفرق (إيداع - سحب)</div>
+              <div id="netApprovedSum" class="stat-value">0</div>
+              <div class="stat-sub">من الطلبات المقبولة</div>
+            </div>
+          </div>
+          <button id="refreshApprovedBtn" class="secondary" type="button">تحديث السجل والمجاميع</button>
+          <div id="approvedList"></div>
+        </div>
+      </div>
 
-    <div class="box">
-      <h2>سجل الطلبات المقبولة (إيداع + سحب)</h2>
-      <button id="refreshApprovedBtn" class="secondary" type="button">تحديث السجل والمجاميع</button>
-      <div id="approvedList"></div>
-    </div>
-
-    <div class="box">
-      <button id="logoutBtn" class="secondary" type="button">تسجيل الخروج</button>
+      <div class="box">
+        <button id="logoutBtn" class="secondary" type="button">تسجيل الخروج</button>
+      </div>
     </div>
   </div>
-
-  <script>
+    <script>
     const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
     const SUPABASE_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
 
     let accessToken = "";
+
+    document.querySelectorAll(".accordion-trigger").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.getAttribute("data-target");
+        const panel = document.getElementById(targetId);
+        if (panel) panel.classList.toggle("hidden");
+      });
+    });
 
     function showMsg(el, text) {
       el.textContent = text;
@@ -268,9 +557,7 @@
         ];
         await sbFetch("/rest/v1/site_settings?on_conflict=key", {
           method: "POST",
-          headers: {
-            "Prefer": "resolution=merge-duplicates,return=representation"
-          },
+          headers: { "Prefer": "resolution=merge-duplicates,return=representation" },
           body: JSON.stringify(payload)
         });
         showMsg(ribsMsg, "تم حفظ أرقام RIB للبنوك الثلاثة بنجاح في قاعدة البيانات.");
@@ -304,6 +591,26 @@
       }
     });
 
+    function buildVipMiniTable(rows) {
+      const body = rows.map((r) => `
+        <tr>
+          <td class="vip-tier-badge">${escapeHtml(r.plan_code)}</td>
+          <td>${escapeHtml(formatNum(r.users_count))}</td>
+        </tr>
+      `).join("");
+      return `
+        <table class="vip-sub-table">
+          <thead>
+            <tr>
+              <th>الباقة</th>
+              <th>عدد المشتركين</th>
+            </tr>
+          </thead>
+          <tbody>${body}</tbody>
+        </table>
+      `;
+    }
+
     async function loadVipStats() {
       const wrap = document.getElementById("vipStatsTableWrap");
       wrap.innerHTML = '<div class="msg">جاري تحميل إحصاءات الباقات...</div>';
@@ -314,45 +621,30 @@
         });
         const arr = Array.isArray(rows) ? rows : [];
 
-        let totalUsers = 0;
-        let totalActive = 0;
-        let totalAmount = 0;
+        let totalUsers = 0, totalActive = 0, totalAmount = 0;
+        const byCode = {};
         arr.forEach((r) => {
           totalUsers += Number(r.users_count || 0);
           totalActive += Number(r.active_count || 0);
           totalAmount += Number(r.total_amount || 0);
+          const key = String(r.plan_code || "").toUpperCase().replace(/\s+/g, "");
+          byCode[key] = r;
         });
 
         document.getElementById("vipTotalUsers").textContent = formatNum(totalUsers);
         document.getElementById("vipTotalActive").textContent = formatNum(totalActive);
         document.getElementById("vipTotalAmount").textContent = formatNum(totalAmount);
 
-        if (arr.length === 0) {
-          wrap.innerHTML = '<div class="msg">لا توجد اشتراكات باقات مسجّلة بعد.</div>';
-          return;
-        }
-
-        const bodyHtml = arr.map((r) => `
-          <tr>
-            <td><strong>${escapeHtml(r.plan_code)}</strong></td>
-            <td>${escapeHtml(formatNum(r.users_count))}</td>
-            <td>${escapeHtml(formatNum(r.active_count))}</td>
-            <td>${escapeHtml(formatNum(r.total_amount))}</td>
-          </tr>
-        `).join("");
+        const rightCodes = ["VIP1", "VIP2", "VIP3", "VIP4"];
+        const leftCodes = ["VIP5", "VIP6", "VIP7", "VIP8"];
+        const rightRows = rightCodes.map((c) => byCode[c] || { plan_code: c, users_count: 0 });
+        const leftRows = leftCodes.map((c) => byCode[c] || { plan_code: c, users_count: 0 });
 
         wrap.innerHTML = `
-          <table class="vip-table">
-            <thead>
-              <tr>
-                <th>الباقة</th>
-                <th>عدد المشتركين</th>
-                <th>النشطة</th>
-                <th>مجموع المبالغ</th>
-              </tr>
-            </thead>
-            <tbody>${bodyHtml}</tbody>
-          </table>
+          <div class="vip-dual-grid">
+            ${buildVipMiniTable(rightRows)}
+            ${buildVipMiniTable(leftRows)}
+          </div>
         `;
       } catch (err) {
         wrap.innerHTML = '<div class="msg">تعذر جلب إحصاءات الباقات: ' + escapeHtml(err.message) + '</div>';
@@ -388,25 +680,26 @@
       const rows = await sbFetch(`/rest/v1/profiles?id=in.(${encodeURIComponent(quoted)})&select=id,email,identifier`);
       const map = {};
       if (Array.isArray(rows)) {
-        rows.forEach((p) => {
-          map[p.id] = p.email || p.identifier || "";
-        });
+        rows.forEach((p) => { map[p.id] = p.email || p.identifier || ""; });
       }
       return map;
     }
 
     async function loadWithdrawals() {
       const list = document.getElementById("withdrawalsList");
+      const countEl = document.getElementById("withdrawalsCount");
       list.innerHTML = '<div class="msg">جاري التحميل...</div>';
       try {
         const rows = await sbFetch("/rest/v1/orders?type=eq.withdraw&status=eq.pending&order=created_at.desc");
-        if (!Array.isArray(rows) || rows.length === 0) {
+        const arr = Array.isArray(rows) ? rows : [];
+        countEl.textContent = formatNum(arr.length);
+        if (arr.length === 0) {
           list.innerHTML = '<div class="msg">لا توجد طلبات سحب معلّقة.</div>';
           return;
         }
-        const emailMap = await loadProfilesMap(rows.map((r) => r.user_id)).catch(() => ({}));
+        const emailMap = await loadProfilesMap(arr.map((r) => r.user_id)).catch(() => ({}));
         list.innerHTML = "";
-        rows.forEach((r) => {
+        arr.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
           const ribVal = getRib(r);
           const txRefVal = getTxRef(r);
@@ -435,7 +728,6 @@
       const msgEl = document.getElementById("withdrawalsActionMsg");
       try {
         showMsg(msgEl, "جاري تحديث طلب السحب...");
-
         if (status === "rejected") {
           await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
             method: "PATCH",
@@ -446,19 +738,16 @@
           await loadWithdrawals();
           return;
         }
-
         const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
           method: "PATCH",
           headers: { "Prefer": "return=representation" },
           body: JSON.stringify({ status: "completed" })
         });
-
         if (!Array.isArray(updated) || updated.length === 0) {
           showMsg(msgEl, "تمت معالجة طلب السحب مسبقاً أو لم يعد معلّقاً.");
           await Promise.all([loadWithdrawals(), loadApprovedOrders()]);
           return;
         }
-
         const targetUser = (email && email !== "غير متوفر") ? email : userId;
         try {
           const rpcResult = await sbFetch("/rest/v1/rpc/admin_deduct_balance_smart", {
@@ -467,14 +756,8 @@
           });
           showMsg(msgEl, "تم قبول السحب وخصم الرصيد بنجاح: " + JSON.stringify(rpcResult));
         } catch (rpcErr) {
-          showMsg(
-            msgEl,
-            "تم قبول السحب وتحديث حالته إلى completed، لكن تعذر خصم الرصيد تلقائياً (" +
-              rpcErr.message +
-              "). راجع رصيد المستخدم في profiles يدوياً."
-          );
+          showMsg(msgEl, "تم قبول السحب وتحديث حالته إلى completed، لكن تعذر خصم الرصيد تلقائياً (" + rpcErr.message + "). راجع رصيد المستخدم في profiles يدوياً.");
         }
-
         await Promise.all([loadWithdrawals(), loadApprovedOrders()]);
       } catch (err) {
         showMsg(msgEl, "تعذر تحديث طلب السحب: " + err.message);
@@ -483,16 +766,19 @@
 
     async function loadDeposits() {
       const list = document.getElementById("depositsList");
+      const countEl = document.getElementById("depositsCount");
       list.innerHTML = '<div class="msg">جاري التحميل...</div>';
       try {
         const rows = await sbFetch("/rest/v1/orders?type=eq.deposit&status=eq.pending&order=created_at.desc");
-        if (!Array.isArray(rows) || rows.length === 0) {
+        const arr = Array.isArray(rows) ? rows : [];
+        countEl.textContent = formatNum(arr.length);
+        if (arr.length === 0) {
           list.innerHTML = '<div class="msg">لا توجد طلبات إيداع معلّقة.</div>';
           return;
         }
-        const emailMap = await loadProfilesMap(rows.map((r) => r.user_id)).catch(() => ({}));
+        const emailMap = await loadProfilesMap(arr.map((r) => r.user_id)).catch(() => ({}));
         list.innerHTML = "";
-        rows.forEach((r) => {
+        arr.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
           const ribVal = getRib(r);
           const txRefVal = getTxRef(r);
@@ -530,7 +816,6 @@
       const msgEl = document.getElementById("depositsActionMsg");
       try {
         showMsg(msgEl, "جاري تحديث طلب الإيداع...");
-
         if (status === "rejected") {
           await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
             method: "PATCH",
@@ -541,25 +826,21 @@
           await loadDeposits();
           return;
         }
-
         const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
           method: "PATCH",
           headers: { "Prefer": "return=representation" },
           body: JSON.stringify({ status: "completed" })
         });
-
         if (!Array.isArray(updated) || updated.length === 0) {
           showMsg(msgEl, "تمت معالجة هذا الطلب مسبقاً أو لم يعد معلّقاً.");
           await Promise.all([loadDeposits(), loadApprovedOrders()]);
           return;
         }
-
         const targetUser = (email && email !== "غير متوفر") ? email : userId;
         const rpcResult = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", {
           method: "POST",
           body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
         });
-
         showMsg(msgEl, "تم قبول الإيداع وإضافة الرصيد بنجاح: " + JSON.stringify(rpcResult));
         await Promise.all([loadDeposits(), loadApprovedOrders()]);
       } catch (err) {
@@ -569,21 +850,18 @@
 
     async function loadApprovedOrders() {
       const list = document.getElementById("approvedList");
+      const totalCountEl = document.getElementById("approvedTotalCount");
       list.innerHTML = '<div class="msg">جاري التحميل...</div>';
       try {
         const rows = await sbFetch("/rest/v1/orders?status=eq.completed&order=created_at.desc&limit=500");
         const arr = Array.isArray(rows) ? rows : [];
+        totalCountEl.textContent = formatNum(arr.length);
 
         let depSum = 0, depCount = 0, witSum = 0, witCount = 0;
         arr.forEach((r) => {
           const amt = Number(r.amount || 0);
-          if (r.type === "deposit") {
-            depSum += amt;
-            depCount += 1;
-          } else if (r.type === "withdraw") {
-            witSum += amt;
-            witCount += 1;
-          }
+          if (r.type === "deposit") { depSum += amt; depCount += 1; }
+          else if (r.type === "withdraw") { witSum += amt; witCount += 1; }
         });
 
         document.getElementById("totalDepositsSum").textContent = formatNum(depSum);
