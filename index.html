@@ -37,15 +37,26 @@
         let selectedDepositBank = "cih";
         let selectedWithdrawBank = "cih";
 
+        const VIP_PRICES = Object.freeze({
+          VIP1: 100,
+          VIP2: 250,
+          VIP3: 400,
+          VIP4: 750,
+          VIP5: 1000,
+          VIP6: 1500,
+          VIP7: 2000,
+          VIP8: 3000,
+        });
+
         const VIP_CATALOG = {
-          VIP1: { level: 1, label: "VIP 1", price: 200, dailyProfit: 20, days: 30, total30: 600 },
-          VIP2: { level: 2, label: "VIP 2", price: 500, dailyProfit: 50, days: 30, total30: 1500 },
-          VIP3: { level: 3, label: "VIP 3", price: 1000, dailyProfit: 100, days: 30, total30: 3000 },
-          VIP4: { level: 4, label: "VIP 4", price: 2500, dailyProfit: 250, days: 30, total30: 7500 },
-          VIP5: { level: 5, label: "VIP 5", price: 5000, dailyProfit: 500, days: 30, total30: 15000 },
-          VIP6: { level: 6, label: "VIP 6", price: 10000, dailyProfit: 1000, days: 30, total30: 30000 },
-          VIP7: { level: 7, label: "VIP 7", price: 25000, dailyProfit: 2500, days: 30, total30: 75000 },
-          VIP8: { level: 8, label: "VIP 8", price: 30000, dailyProfit: 3000, days: 30, total30: 90000 },
+          VIP1: { level: 1, label: "VIP 1", price: VIP_PRICES.VIP1, dailyProfit: 20, days: 30, total30: 600 },
+          VIP2: { level: 2, label: "VIP 2", price: VIP_PRICES.VIP2, dailyProfit: 50, days: 30, total30: 1500 },
+          VIP3: { level: 3, label: "VIP 3", price: VIP_PRICES.VIP3, dailyProfit: 100, days: 30, total30: 3000 },
+          VIP4: { level: 4, label: "VIP 4", price: VIP_PRICES.VIP4, dailyProfit: 250, days: 30, total30: 7500 },
+          VIP5: { level: 5, label: "VIP 5", price: VIP_PRICES.VIP5, dailyProfit: 500, days: 30, total30: 15000 },
+          VIP6: { level: 6, label: "VIP 6", price: VIP_PRICES.VIP6, dailyProfit: 1000, days: 30, total30: 30000 },
+          VIP7: { level: 7, label: "VIP 7", price: VIP_PRICES.VIP7, dailyProfit: 2500, days: 30, total30: 75000 },
+          VIP8: { level: 8, label: "VIP 8", price: VIP_PRICES.VIP8, dailyProfit: 3000, days: 30, total30: 90000 },
         };
 
         const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
@@ -814,6 +825,31 @@
           return { ok: res.ok, status: res.status, data };
         }
 
+        async function fetchCurrentBalance(auth) {
+          const query = new URLSearchParams({
+            select: "balance",
+            id: `eq.${auth.userId}`,
+          });
+          const res = await origFetch(`${SUPABASE_URL}/rest/v1/profiles?${query}`, {
+            headers: {
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${auth.token}`,
+            },
+          });
+          const data = await res.json().catch(() => []);
+          if (!res.ok) {
+            const errMsg = (data && (data.message || data.msg || data.error)) || `HTTP ${res.status}`;
+            throw new Error(errMsg);
+          }
+          const profile = Array.isArray(data) ? data[0] : data;
+          if (!profile || profile.balance === null || profile.balance === undefined) {
+            throw new Error("تعذر التحقق من الرصيد الحالي.");
+          }
+          const balance = Number(profile.balance);
+          if (!Number.isFinite(balance)) throw new Error("تعذر التحقق من الرصيد الحالي.");
+          return balance;
+        }
+
         window.buyVipPackage = async function buyVipPackage(btn, explicitPlanCode) {
           if (vipPurchaseInFlight) return;
           const seq = ++activeRequestSeq;
@@ -830,6 +866,7 @@
             return;
           }
 
+          const packagePrice = VIP_PRICES[planCode];
           const oldText = btn ? btn.textContent : "";
           vipPurchaseInFlight = true;
           if (btn) {
@@ -838,6 +875,16 @@
           }
 
           try {
+            const currentBalance = await fetchCurrentBalance(auth);
+            if (currentBalance < packagePrice) {
+              showVipBanner(
+                `رصيدك غير كافٍ لتفعيل ${VIP_CATALOG[planCode].label}. السعر: ${fmt(packagePrice)} — رصيدك: ${fmt(currentBalance)}`,
+                true,
+                seq
+              );
+              return;
+            }
+
             const rpcResult = await callRpc("buy_vip_package", { p_plan_code: planCode }, token);
             if (!rpcResult.ok) {
               const errMsg =
@@ -860,7 +907,11 @@
             setSingleActivePlan(activePlan, payload);
 
             const balText = hasNewBal ? ` — الرصيد الجديد: ${newBal.toFixed(2)}` : "";
-            showVipBanner(`تم تغيير الباقة إلى ${VIP_CATALOG[activePlan].label} بنجاح${balText}`, false, seq);
+            showVipBanner(
+              `تم تفعيل ${VIP_CATALOG[activePlan].label} بنجاح — تم خصم ${fmt(packagePrice)}${balText}`,
+              false,
+              seq
+            );
           } catch (err) {
             showVipBanner("تعذر تغيير الباقة: " + (err && err.message ? err.message : "خطأ غير معروف"), true, seq);
           } finally {
