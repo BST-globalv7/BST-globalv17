@@ -1,4 +1,4 @@
-        <!doctype html>
+<!doctype html>
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
@@ -662,6 +662,22 @@
           return null;
         }
 
+        function extractAuthEmail() {
+          try {
+            for (let i = 0; i < localStorage.length; i++) {
+              const key = localStorage.key(i);
+              if (!key) continue;
+              const val = localStorage.getItem(key);
+              if (!val || !val.includes("access_token")) continue;
+              const parsed = JSON.parse(val);
+              const session = parsed && (parsed.currentSession || parsed.session || parsed);
+              const email = session && session.user && session.user.email;
+              if (typeof email === "string" && email.trim()) return email.trim();
+            }
+          } catch (_) {}
+          return "";
+        }
+
         function normalizePlanCode(code) {
           if (code === null || code === undefined) return null;
           if (typeof code === "number" && VIP_CATALOG["VIP" + code]) return "VIP" + code;
@@ -698,12 +714,14 @@
         }
 
         function renderStatsValues(overrideState) {
+          const emailEl = document.getElementById("bst-account-email");
           const levelEl = document.getElementById("bst-vip-level");
           const planMetaEl = document.getElementById("bst-vip-meta");
           const todayEl = document.getElementById("bst-today-profit");
           const totalEl = document.getElementById("bst-total-revenue");
           const assetsEl = document.getElementById("bst-profit-assets");
           const daysEl = document.getElementById("bst-days-count");
+          if (emailEl) emailEl.textContent = extractAuthEmail() || "غير مسجل الدخول";
           if (!levelEl) return;
 
           const state = overrideState || loadActivePlan();
@@ -893,8 +911,25 @@
           setInterval(tick, 1000);
         }
 
+        function isProfileMeTabActive() {
+          const visibleText = Array.from(document.querySelectorAll("h1, h2, h3, h4, button, a, [role='tab'], div, span"))
+            .filter((el) => el.offsetWidth || el.offsetHeight || el.getClientRects().length)
+            .map((el) => (el.textContent || "").trim())
+            .filter(Boolean);
+          return visibleText.some((text) =>
+            ["حسابي", "سجل السحب", "سجل الإيداع", "تسجيل الخروج"].includes(text)
+          );
+        }
+
         function mountStatsOnce() {
           if (!document.body) return;
+          if (isProfileMeTabActive()) {
+            const statsCard = document.getElementById("bst-stats-card");
+            const emailBar = document.getElementById("bst-account-email-bar");
+            if (statsCard) statsCard.remove();
+            if (emailBar) emailBar.remove();
+            return;
+          }
           hideEdgeFunctionWarning();
           applyCatalogDisplayOverrides();
           if (document.getElementById("bst-stats-card")) {
@@ -917,38 +952,46 @@
           card.style.cssText =
             "background:#141311;border:1px solid rgba(212,175,55,0.22);border-radius:18px;padding:14px;margin:12px 0;color:#F5F1E6;pointer-events:none;";
 
+          const emailBar = document.createElement("div");
+          emailBar.id = "bst-account-email-bar";
+          emailBar.style.cssText =
+            "display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c1a16;border:1px solid rgba(212,175,55,0.25);border-radius:12px;padding:10px 12px;margin:12px 0 8px;color:#F5F1E6;pointer-events:none;";
+          emailBar.innerHTML = `
+            <span style="font-size:12px;color:#b8b09c;">البريد الإلكتروني</span>
+            <span id="bst-account-email" dir="ltr" style="font-size:13px;font-weight:700;overflow-wrap:anywhere;">غير مسجل الدخول</span>
+          `;
+
           card.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c1a16;border:1px solid rgba(212,175,55,0.25);border-radius:12px;padding:12px;margin-bottom:10px;">
-              <div>
+            <div class="flex flex-nowrap overflow-x-auto" style="display:flex;flex-wrap:nowrap;gap:10px;overflow-x:auto;text-align:center;padding-bottom:4px;">
+              <div style="flex:0 0 145px;background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">المستوى الحالي</div>
                 <div id="bst-vip-level" style="font-size:18px;font-weight:700;color:#e6c45d;margin-top:2px;">VIP 0</div>
+                <div id="bst-vip-meta" style="font-size:11px;color:#d6d0c2;margin-top:4px;">المدة: 0 يوم • الربح اليومي: 0.00 د.م</div>
               </div>
-              <div id="bst-vip-meta" style="font-size:12px;color:#d6d0c2;text-align:left;">المدة: 0 يوم • الربح اليومي: 0.00 د.م</div>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
+              <div style="flex:0 0 145px;background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">أرباح اليوم</div>
                 <div id="bst-today-profit" style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
               </div>
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
+              <div style="flex:0 0 145px;background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">إجمالي الإيرادات</div>
                 <div id="bst-total-revenue" style="font-size:18px;font-weight:700;margin-top:4px;">0.00 د.م</div>
               </div>
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
+              <div style="flex:0 0 145px;background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">الأصول الربحية</div>
                 <div id="bst-profit-assets" style="font-size:16px;font-weight:700;margin-top:4px;">0.00 د.م</div>
               </div>
-              <div style="background:#1c1a16;border-radius:12px;padding:12px;">
-                <div style="font-size:12px;color:#b8b09c;">تحديد عدد الأيام</div>
+              <div style="flex:0 0 145px;background:#1c1a16;border-radius:12px;padding:12px;">
+                <div style="font-size:12px;color:#b8b09c;">الأيام</div>
                 <div id="bst-days-count" style="font-size:16px;font-weight:700;margin-top:4px;">0</div>
               </div>
-            </div>
-            <div style="background:#1c1a16;border-radius:12px;padding:12px;margin-top:10px;text-align:center;">
-              <div style="font-size:12px;color:#b8b09c;">تحديد وقت إعادة الضبط</div>
-              <div id="bst-reset-timer" style="font-size:17px;font-weight:700;margin-top:4px;">00:00:00</div>
+              <div style="flex:0 0 145px;background:#1c1a16;border-radius:12px;padding:12px;">
+                <div style="font-size:12px;color:#b8b09c;">إعادة الضبط</div>
+                <div id="bst-reset-timer" style="font-size:17px;font-weight:700;margin-top:4px;">00:00:00</div>
+              </div>
             </div>
           `;
 
+          vip1Card.parentElement.insertBefore(emailBar, vip1Card);
           vip1Card.parentElement.insertBefore(card, vip1Card);
           renderStatsValues();
           startResetCountdown();
