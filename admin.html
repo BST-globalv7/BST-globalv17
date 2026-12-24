@@ -32,7 +32,7 @@
       min-height: 100vh;
     }
 
-    .container { max-width: 720px; margin: 0 auto; }
+    .container { max-width: 780px; margin: 0 auto; }
 
     .box {
       background: linear-gradient(180deg, #16161c 0%, #0e0e12 100%);
@@ -258,6 +258,7 @@
     .approve { background: var(--green); color: #07130b; }
     .reject { background: var(--red); color: #fff; }
     .badge-ok { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.16); color: #4ade80; font-size: 12px; font-weight: 700; }
+    .badge-team { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(245, 196, 67, 0.16); color: var(--gold-bright); font-size: 12px; font-weight: 700; }
     a.receipt-link { color: var(--gold-bright); text-decoration: underline; }
 
     .highlight-rib {
@@ -272,8 +273,52 @@
       color: #f6f4ee; font-weight: 700;
     }
 
+    .team-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      align-items: center;
+    }
+    .team-toolbar input { flex: 1; min-width: 200px; margin-top: 0; }
+    .team-toolbar button { width: auto; margin-top: 0; padding: 11px 14px; font-size: 13px; }
+
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .level-pill {
+      background: #14141b;
+      border: 1px solid rgba(245, 196, 67, 0.24);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+    }
+    .level-pill strong { display: block; font-size: 15px; color: var(--gold-bright); margin-top: 2px; }
+
+    .fin-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .fin-pill {
+      background: #111116;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+    }
+    .fin-pill strong { display: block; font-size: 14px; margin-top: 2px; }
+    .profit-pos { color: #4ade80; }
+    .profit-neg { color: #f87171; }
+
     @media (max-width: 620px) {
-      .vip-top-kpis, .stats-grid { grid-template-columns: 1fr; }
+      .vip-top-kpis, .stats-grid, .levels-grid, .fin-grid { grid-template-columns: 1fr; }
       .vip-dual-grid { grid-template-columns: 1fr; }
       .accordion-title { font-size: 14px; }
     }
@@ -320,6 +365,30 @@
           </div>
         </div>
         <div id="vipStatsTableWrap"></div>
+      </div>
+
+      <!-- قسم الفرق والمستخدمين والربح -->
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="teamsBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">👥</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">إحصاءات الفرق والمستخدمين (L1 / L2 / L3 + الربح)</span>
+          </span>
+          <span class="accordion-counter">
+            <div class="c-label">أصحاب فرق</div>
+            <div id="teamsOwnersCount" class="c-val">0</div>
+          </span>
+        </button>
+        <div id="teamsBody" class="accordion-body hidden">
+          <div class="team-toolbar">
+            <input id="teamSearchInput" type="text" placeholder="بحث بالبريد، الكود، أو UUID..." />
+            <button id="toggleOnlyTeamsBtn" class="secondary" type="button">عرض أصحاب الفرق فقط</button>
+            <button id="refreshTeamsBtn" class="secondary" type="button">تحديث الفرق</button>
+          </div>
+          <div id="teamsSummaryMsg" class="msg hidden"></div>
+          <div id="teamsList"></div>
+        </div>
       </div>
 
       <div class="section-accordion">
@@ -444,6 +513,8 @@
     const SUPABASE_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
 
     let accessToken = "";
+    let cachedTeamsData = [];
+    let onlyTeamsFilter = true;
 
     document.querySelectorAll(".accordion-trigger").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -585,7 +656,14 @@
         accessToken = data.access_token;
         document.getElementById("loginBox").classList.add("hidden");
         document.getElementById("panelBox").classList.remove("hidden");
-        await Promise.all([loadBankRibs(), loadWithdrawals(), loadDeposits(), loadApprovedOrders(), loadVipStats()]);
+        await Promise.all([
+          loadBankRibs(),
+          loadWithdrawals(),
+          loadDeposits(),
+          loadApprovedOrders(),
+          loadVipStats(),
+          loadTeamsAnalytics()
+        ]);
       } catch (err) {
         showMsg(loginMsg, "خطأ في الدخول: " + err.message);
       }
@@ -650,6 +728,152 @@
         wrap.innerHTML = '<div class="msg">تعذر جلب إحصاءات الباقات: ' + escapeHtml(err.message) + '</div>';
       }
     }
+
+    async function loadTeamsAnalytics() {
+      const list = document.getElementById("teamsList");
+      const summaryMsg = document.getElementById("teamsSummaryMsg");
+      const ownersCountEl = document.getElementById("teamsOwnersCount");
+      list.innerHTML = '<div class="msg">جاري تحليل الفرق والإيرادات والسحوبات...</div>';
+
+      try {
+        const [profilesRows, ordersRows] = await Promise.all([
+          sbFetch("/rest/v1/profiles?select=id,email,identifier,referral_code,referred_by,referral_balance&limit=2000"),
+          sbFetch("/rest/v1/orders?status=eq.completed&select=user_id,type,amount&limit=5000")
+        ]);
+
+        const profiles = Array.isArray(profilesRows) ? profilesRows : [];
+        const orders = Array.isArray(ordersRows) ? ordersRows : [];
+
+        const codeToId = {};
+        const idToProfile = {};
+        profiles.forEach((p) => {
+          idToProfile[p.id] = p;
+          const code = String(p.referral_code || "").trim().toUpperCase();
+          if (code) codeToId[code] = p.id;
+        });
+
+        const l1Children = {};
+        profiles.forEach((p) => {
+          const refRaw = String(p.referred_by || "").trim().toUpperCase();
+          if (!refRaw) return;
+          const inviterId = codeToId[refRaw] || (idToProfile[refRaw] ? refRaw : null);
+          if (!inviterId) return;
+          if (!l1Children[inviterId]) l1Children[inviterId] = [];
+          l1Children[inviterId].push(p.id);
+        });
+
+        const finByUser = {};
+        orders.forEach((o) => {
+          const uid = o.user_id;
+          if (!uid) return;
+          if (!finByUser[uid]) finByUser[uid] = { deposits: 0, withdrawals: 0 };
+          const amt = Number(o.amount || 0);
+          if (o.type === "deposit") finByUser[uid].deposits += amt;
+          else if (o.type === "withdraw") finByUser[uid].withdrawals += amt;
+        });
+
+        const enriched = profiles.map((p) => {
+          const uid = p.id;
+          const l1Ids = l1Children[uid] || [];
+          const l2Ids = l1Ids.flatMap((cid) => l1Children[cid] || []);
+          const l3Ids = l2Ids.flatMap((cid) => l1Children[cid] || []);
+
+          const l1Count = l1Ids.length;
+          const l2Count = l2Ids.length;
+          const l3Count = l3Ids.length;
+          const totalTeam = l1Count + l2Count + l3Count;
+
+          const fin = finByUser[uid] || { deposits: 0, withdrawals: 0 };
+          const profit = fin.deposits - fin.withdrawals;
+
+          return {
+            id: uid,
+            email: p.email || p.identifier || "غير متوفر",
+            referralCode: String(p.referral_code || "").trim().toUpperCase() || "-",
+            l1Count,
+            l2Count,
+            l3Count,
+            totalTeam,
+            hasTeam: totalTeam > 0,
+            deposits: fin.deposits,
+            withdrawals: fin.withdrawals,
+            profit
+          };
+        });
+
+        enriched.sort((a, b) => b.totalTeam - a.totalTeam || b.profit - a.profit);
+        cachedTeamsData = enriched;
+
+        const ownersCount = enriched.filter((x) => x.hasTeam).length;
+        ownersCountEl.textContent = formatNum(ownersCount);
+
+        const totalDepositsAll = enriched.reduce((s, x) => s + x.deposits, 0);
+        const totalWithdrawalsAll = enriched.reduce((s, x) => s + x.withdrawals, 0);
+        const totalProfitAll = totalDepositsAll - totalWithdrawalsAll;
+
+        showMsg(
+          summaryMsg,
+          `إجمالي المستخدمين: ${profiles.length} | أصحاب فرق: ${ownersCount} | مجموع الإيرادات: ${formatNum(totalDepositsAll)} | مجموع السحوبات: ${formatNum(totalWithdrawalsAll)} | الفرق (الربح): ${formatNum(totalProfitAll)}`
+        );
+
+        renderTeamsList();
+      } catch (err) {
+        list.innerHTML = '<div class="msg">تعذر جلب إحصاءات الفرق: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    function renderTeamsList() {
+      const list = document.getElementById("teamsList");
+      const q = (document.getElementById("teamSearchInput").value || "").trim().toLowerCase();
+
+      const filtered = cachedTeamsData.filter((item) => {
+        if (onlyTeamsFilter && !item.hasTeam) return false;
+        if (!q) return true;
+        return (
+          item.email.toLowerCase().includes(q) ||
+          item.referralCode.toLowerCase().includes(q) ||
+          item.id.toLowerCase().includes(q)
+        );
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="msg">لا توجد نتائج مطابقة للعرض الحالي.</div>';
+        return;
+      }
+
+      list.innerHTML = "";
+      filtered.forEach((item) => {
+        const profitClass = item.profit >= 0 ? "profit-pos" : "profit-neg";
+        const div = document.createElement("div");
+        div.className = "row";
+        div.innerHTML = `
+          <div>
+            <span class="${item.hasTeam ? "badge-team" : "badge-ok"}">${item.hasTeam ? "لديه فريق" : "بدون فريق"}</span>
+            <strong>البريد:</strong> ${escapeHtml(item.email)}
+          </div>
+          <div><strong>الكود:</strong> <span class="highlight-rib">${escapeHtml(item.referralCode)}</span> | <strong>UUID:</strong> ${escapeHtml(item.id)}</div>
+          <div class="levels-grid">
+            <div class="level-pill">المستوى L1<strong>${formatNum(item.l1Count)}</strong></div>
+            <div class="level-pill">المستوى L2<strong>${formatNum(item.l2Count)}</strong></div>
+            <div class="level-pill">المستوى L3<strong>${formatNum(item.l3Count)}</strong></div>
+          </div>
+          <div class="fin-grid">
+            <div class="fin-pill">مجموع الإيرادات<strong>${formatNum(item.deposits)}</strong></div>
+            <div class="fin-pill">مجموع السحوبات<strong>${formatNum(item.withdrawals)}</strong></div>
+            <div class="fin-pill">الفرق (الربح)<strong class="${profitClass}">${formatNum(item.profit)}</strong></div>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    document.getElementById("teamSearchInput").addEventListener("input", renderTeamsList);
+    document.getElementById("toggleOnlyTeamsBtn").addEventListener("click", (e) => {
+      onlyTeamsFilter = !onlyTeamsFilter;
+      e.target.textContent = onlyTeamsFilter ? "عرض أصحاب الفرق فقط" : "عرض جميع المستخدمين";
+      renderTeamsList();
+    });
+    document.getElementById("refreshTeamsBtn").addEventListener("click", loadTeamsAnalytics);
 
     document.getElementById("depositBtn").addEventListener("click", async () => {
       const depositMsg = document.getElementById("depositMsg");
@@ -745,7 +969,7 @@
         });
         if (!Array.isArray(updated) || updated.length === 0) {
           showMsg(msgEl, "تمت معالجة طلب السحب مسبقاً أو لم يعد معلّقاً.");
-          await Promise.all([loadWithdrawals(), loadApprovedOrders()]);
+          await Promise.all([loadWithdrawals(), loadApprovedOrders(), loadTeamsAnalytics()]);
           return;
         }
         const targetUser = (email && email !== "غير متوفر") ? email : userId;
@@ -758,7 +982,7 @@
         } catch (rpcErr) {
           showMsg(msgEl, "تم قبول السحب وتحديث حالته إلى completed، لكن تعذر خصم الرصيد تلقائياً (" + rpcErr.message + "). راجع رصيد المستخدم في profiles يدوياً.");
         }
-        await Promise.all([loadWithdrawals(), loadApprovedOrders()]);
+        await Promise.all([loadWithdrawals(), loadApprovedOrders(), loadTeamsAnalytics()]);
       } catch (err) {
         showMsg(msgEl, "تعذر تحديث طلب السحب: " + err.message);
       }
@@ -833,7 +1057,7 @@
         });
         if (!Array.isArray(updated) || updated.length === 0) {
           showMsg(msgEl, "تمت معالجة هذا الطلب مسبقاً أو لم يعد معلّقاً.");
-          await Promise.all([loadDeposits(), loadApprovedOrders()]);
+          await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]);
           return;
         }
         const targetUser = (email && email !== "غير متوفر") ? email : userId;
@@ -842,7 +1066,7 @@
           body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
         });
         showMsg(msgEl, "تم قبول الإيداع وإضافة الرصيد بنجاح: " + JSON.stringify(rpcResult));
-        await Promise.all([loadDeposits(), loadApprovedOrders()]);
+        await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]);
       } catch (err) {
         showMsg(msgEl, "تعذر إتمام العملية: " + err.message);
       }
