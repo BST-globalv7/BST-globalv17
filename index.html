@@ -481,6 +481,7 @@
           labels.forEach((el) => {
             if (el.closest("#bst-team-card")) return;
             const t = (el.textContent || "").trim();
+
             if (t === "رمز الدعوة الخاص بي" && el.parentElement) {
               const codeHolder = Array.from(el.parentElement.querySelectorAll("div, span, p")).find((x) => {
                 const xt = (x.textContent || "").trim();
@@ -490,12 +491,43 @@
                 codeHolder.textContent = code;
               }
             }
+
             if (t === "رابط الدعوة" && el.parentElement) {
-              const linkHolder = el.parentElement.querySelector("input, a, div, span");
-              if (linkHolder && linkHolder !== el) {
+              const box = el.nextElementSibling;
+              if (!box) return;
+
+              const linkHolder = box.querySelector("input, a");
+              if (linkHolder) {
                 if (linkHolder.tagName === "INPUT") linkHolder.value = inviteLink;
-                else if (!linkHolder.textContent.includes("رابط الدعوة")) linkHolder.textContent = inviteLink;
+                else linkHolder.textContent = inviteLink;
+              } else {
+                const textNode = Array.from(box.querySelectorAll("div, span, p")).find(
+                  (x) => !x.id || x.id !== "bst-invite-link-copy-btn"
+                );
+                if (textNode && textNode.textContent.trim() !== inviteLink) {
+                  textNode.textContent = inviteLink;
+                }
               }
+
+              let copyBtn = box.querySelector("#bst-invite-link-copy-btn");
+              if (!copyBtn) {
+                box.style.display = "flex";
+                box.style.alignItems = "center";
+                box.style.justifyContent = "space-between";
+                box.style.gap = "10px";
+
+                copyBtn = document.createElement("button");
+                copyBtn.id = "bst-invite-link-copy-btn";
+                copyBtn.type = "button";
+                copyBtn.textContent = "نسخ";
+                copyBtn.style.cssText =
+                  "flex-shrink:0;padding:8px 14px;border-radius:12px;border:1px solid rgba(247,201,72,0.75);background:linear-gradient(180deg,#f2cf66,#c99b2e);color:#141108;font-size:12px;font-weight:700;cursor:pointer;";
+                box.prepend(copyBtn);
+              }
+
+              copyBtn.onclick = function () {
+                copyText(inviteLink, copyBtn);
+              };
             }
           });
         }
@@ -647,7 +679,7 @@
             }
           }
 
-          const sig = `${code}|${inviteLink}|${teamCountText}|${balanceText}|${invitedBy}|${cachedTeamList.length}|${cachedLevelStats.l1Earn}|${cachedLevelStats.l2Earn}|${cachedLevelStats.l3Earn}`;
+          const sig = `${code}|${teamCountText}|${balanceText}|${invitedBy}|${cachedTeamList.length}|${cachedLevelStats.l1Earn}|${cachedLevelStats.l2Earn}|${cachedLevelStats.l3Earn}`;
           if (card.dataset.bstRefSig === sig) return;
           card.dataset.bstRefSig = sig;
 
@@ -662,10 +694,6 @@
               <button id="bst-copy-code-btn" type="button" style="background:#241c0b;border:1px solid rgba(247,201,72,0.5);border-radius:8px;padding:4px 10px;font-size:11px;color:#f7c948;cursor:pointer;">الرمز: <strong>${code}</strong></button>
             </div>
             ${memberNotice}
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0c0b08;border:1px solid rgba(212,175,55,0.35);border-radius:12px;padding:8px 10px;">
-              <div style="min-width:0;flex:1;text-align:left;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#e7dfc8;">${inviteLink}</div>
-              <button id="bst-copy-link-btn" type="button" style="flex-shrink:0;padding:7px 12px;border-radius:9px;border:1px solid #f7c948;background:#241c0b;color:#f7c948;font-size:12px;font-weight:700;cursor:pointer;">نسخ الرابط</button>
-            </div>
             <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;">
               <div style="background:#1c1a16;border-radius:12px;padding:10px;">
                 <div style="font-size:11px;color:#b8b09c;">عدد المسجلين (L1)</div>
@@ -694,9 +722,6 @@
 
           const copyCodeBtn = document.getElementById("bst-copy-code-btn");
           if (copyCodeBtn) copyCodeBtn.onclick = function () { copyText(code, this); };
-
-          const copyLinkBtn = document.getElementById("bst-copy-link-btn");
-          if (copyLinkBtn) copyLinkBtn.onclick = function () { copyText(inviteLink, this); };
         }
                 const origFetch = window.fetch.bind(window);
         window.fetch = async function (input, init) {
