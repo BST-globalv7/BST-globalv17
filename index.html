@@ -1,4 +1,4 @@
-        <!doctype html>
+<!doctype html>
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
@@ -23,6 +23,7 @@
         const SUPABASE_ANON_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
         const OLD_RIP = "92929929292929292828";
         const STORAGE_KEY = "bst_active_vip_stats_v1";
+        const REF_STORAGE_KEY = "bst_referral_code";
 
         const SUBSCRIPTIONS_TABLES = ["vip_subscriptions", "user_vip_subscriptions", "subscriptions"];
 
@@ -60,6 +61,16 @@
         let vipPurchaseInFlight = false;
         let lastPurchaseAt = 0;
         let activeRequestSeq = 0;
+        let cachedUserRefCode = "";
+        let cachedTeamCount = null;
+        let cachedReferralBalance = null;
+        let cachedTeamList = [];
+        let cachedLevelStats = {
+          l1Count: 0, l1Earn: 0,
+          l2Count: 0, l2Earn: 0,
+          l3Count: 0, l3Earn: 0,
+        };
+        let referralSyncedForUser = "";
 
         function removeFloatingSwitcher() {
           const oldBar = document.getElementById("bst-rib-switcher");
@@ -81,7 +92,7 @@
           }
         }
 
-        function fillWithdrawInput(ribValue) {
+        function fillWithdrawInput() {
           return;
         }
 
@@ -133,7 +144,8 @@
             </div>
           `;
         }
-        function fillDepositFormBank(bankObj, ribValue) {
+
+        function fillDepositFormBank(bankObj) {
           if (!bankObj) return;
           const inputs = Array.from(document.querySelectorAll("input, textarea"));
           inputs.forEach((inp) => {
@@ -148,7 +160,7 @@
             }
           });
         }
-                function applyBankFormTextsInDom(bankObj, ribValue) {
+                      function applyBankFormTextsInDom(bankObj, ribValue) {
           if (!document.body || !bankObj) return;
           const label = bankObj.label;
 
@@ -156,7 +168,7 @@
           const nodes = [];
           let n;
           while ((n = walker.nextNode())) {
-            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal")) continue;
+            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal, #bst-team-card")) continue;
             const v = n.nodeValue || "";
             if (
               v.includes("رقم RIB للدفع") ||
@@ -187,7 +199,7 @@
 
           const copyBtns = Array.from(document.querySelectorAll("button")).filter((b) => (b.textContent || "").trim() === "نسخ");
           copyBtns.forEach((btn) => {
-            if (btn.closest("#bst-bank-info-modal, #bst-deposit-banks-box, #bst-withdraw-banks-box")) return;
+            if (btn.closest("#bst-bank-info-modal, #bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-team-card")) return;
             const parent = btn.parentElement;
             if (!parent) return;
             const ribHolder = Array.from(parent.querySelectorAll("div, span, p")).find((el) => {
@@ -410,6 +422,287 @@
           if (activeRib) replaceRipInDom(activeRib);
         }
 
+        function captureInviteCode() {
+          try {
+            const params = new URLSearchParams(window.location.search);
+            const code = (params.get("invite") || params.get("ref") || "").trim();
+            if (code) {
+              localStorage.setItem(REF_STORAGE_KEY, code);
+              return code;
+            }
+            const match = window.location.href.match(/[?&](?:invite|ref)=([0-9A-Za-z_-]+)/);
+            if (match && match[1]) {
+              localStorage.setItem(REF_STORAGE_KEY, match[1]);
+              return match[1];
+            }
+            return localStorage.getItem(REF_STORAGE_KEY) || null;
+          } catch (_) {
+            return null;
+          }
+        }
+
+        function buildInviteUrl(code) {
+          if (!code) return "";
+          const base = `${window.location.origin}${window.location.pathname.replace(/\/[^/]*$/, "/")}`;
+          return `${base}?invite=${encodeURIComponent(code)}`;
+        }
+
+        function fallbackRefCodeFromUserId(userId) {
+          return String(userId || "").replace(/[^0-9A-Za-z]/g, "").slice(0, 8).toUpperCase();
+        }
+
+        async function saveManualReferralCode(auth, inputCode) {
+          const clean = String(inputCode || "").trim().toUpperCase();
+          if (!clean) {
+            showVipBanner("أدخل كود الإحالة أولاً.", true);
+            return;
+          }
+          if (clean === (cachedUserRefCode || "").toUpperCase()) {
+            showVipBanner("لا يمكنك استخدام كود الإحالة الخاص بك.", true);
+            return;
+          }
+          const headers = {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${auth.token}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          };
+          const checkRes = await origFetch(
+            `${SUPABASE_URL}/rest/v1/profiles?referral_code=eq.${encodeURIComponent(clean)}&select=id,referral_code&limit=1`,
+            { headers }
+          );
+          if (!checkRes.ok) {
+            showVipBanner("تعذر التحقق من الكود حالياً.", true);
+            return;
+          }
+          const found = await checkRes.json();
+          if (!Array.isArray(found) || !found[0]) {
+            showVipBanner("كود الإحالة غير موجود.", true);
+            return;
+          }
+          const patchRes = await origFetch(
+            `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}`,
+            {
+              method: "PATCH",
+              headers,
+              body: JSON.stringify({ referred_by: clean }),
+            }
+          );
+          if (patchRes.ok) {
+            localStorage.setItem(REF_STORAGE_KEY, clean);
+            showVipBanner("تم ربط حسابك بكود الإحالة بنجاح!", false);
+            referralSyncedForUser = "";
+            syncReferralProfile(auth);
+          } else {
+            showVipBanner("تعذر حفظ كود الإحالة، تحقق من صلاحيات RLS.", true);
+          }
+        }
+
+        async function syncReferralProfile(auth) {
+          if (!auth || !auth.userId || !auth.token) return;
+          const fallbackCode = fallbackRefCodeFromUserId(auth.userId);
+          if (!cachedUserRefCode) cachedUserRefCode = fallbackCode;
+
+          const savedInviter = captureInviteCode();
+          const headers = {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${auth.token}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          };
+
+          try {
+            const res = await origFetch(
+              `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}&select=*&limit=1`,
+              { headers }
+            );
+            if (res.ok) {
+              const rows = await res.json();
+              const profile = Array.isArray(rows) && rows[0] ? rows[0] : null;
+              if (profile) {
+                if (profile.referral_code) {
+                  cachedUserRefCode = String(profile.referral_code).trim().toUpperCase();
+                } else if (fallbackCode) {
+                  await origFetch(
+                    `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}`,
+                    { method: "PATCH", headers, body: JSON.stringify({ referral_code: fallbackCode }) }
+                  ).catch(() => {});
+                  cachedUserRefCode = fallbackCode;
+                }
+
+                if (profile.referred_by) {
+                  localStorage.setItem(REF_STORAGE_KEY, String(profile.referred_by).trim().toUpperCase());
+                } else if (savedInviter && savedInviter.toUpperCase() !== cachedUserRefCode.toUpperCase()) {
+                  await origFetch(
+                    `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}`,
+                    { method: "PATCH", headers, body: JSON.stringify({ referred_by: savedInviter.toUpperCase() }) }
+                  ).catch(() => {});
+                }
+
+                if (profile.referral_balance !== undefined && profile.referral_balance !== null) {
+                  cachedReferralBalance = Number(profile.referral_balance);
+                }
+              }
+            }
+
+            if (cachedUserRefCode) {
+              const teamRes = await origFetch(
+                `${SUPABASE_URL}/rest/v1/profiles?referred_by=eq.${encodeURIComponent(cachedUserRefCode)}&select=id,referral_code,created_at&order=created_at.desc&limit=20`,
+                { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${auth.token}` } }
+              );
+              if (teamRes.ok) {
+                const invitedRows = await teamRes.json();
+                if (Array.isArray(invitedRows)) {
+                  cachedTeamList = invitedRows;
+                  cachedTeamCount = invitedRows.length;
+                  cachedLevelStats.l1Count = invitedRows.length;
+                }
+              }
+
+              const commRes = await origFetch(
+                `${SUPABASE_URL}/rest/v1/referral_commissions?referrer_id=eq.${encodeURIComponent(auth.userId)}&select=commission_amount,level`,
+                { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${auth.token}` } }
+              );
+              if (commRes.ok) {
+                const commRows = await commRes.json();
+                if (Array.isArray(commRows)) {
+                  let l1Earn = 0, l2Earn = 0, l3Earn = 0;
+                  commRows.forEach((r) => {
+                    const amt = Number(r.commission_amount || 0);
+                    const lvl = Number(r.level || 1);
+                    if (lvl === 2) l2Earn += amt;
+                    else if (lvl === 3) l3Earn += amt;
+                    else l1Earn += amt;
+                  });
+                  cachedLevelStats.l1Earn = l1Earn;
+                  cachedLevelStats.l2Earn = l2Earn;
+                  cachedLevelStats.l3Earn = l3Earn;
+                  const totalEarned = l1Earn + l2Earn + l3Earn;
+                  if (cachedReferralBalance === null || totalEarned > cachedReferralBalance) {
+                    cachedReferralBalance = totalEarned;
+                  }
+                }
+              }
+            }
+          } catch (_) {}
+
+          referralSyncedForUser = auth.userId;
+          mountReferralCard();
+        }
+                      function mountReferralCard() {
+          if (!document.body) return;
+          const auth = extractAuthInfo();
+          const existing = document.getElementById("bst-team-card");
+
+          if (!auth) {
+            if (existing) existing.remove();
+            return;
+          }
+
+          if (referralSyncedForUser !== auth.userId && !dbSyncInFlight) {
+            syncReferralProfile(auth);
+          }
+
+          const code = (cachedUserRefCode || fallbackRefCodeFromUserId(auth.userId)).toUpperCase();
+          const inviteLink = buildInviteUrl(code);
+          const invitedBy = captureInviteCode() || "مباشر";
+          const teamCountText = cachedTeamCount === null ? "0" : String(cachedTeamCount);
+          const balanceText = cachedReferralBalance === null ? "0.00 د.م" : fmt(cachedReferralBalance);
+
+          let card = existing;
+          if (!card) {
+            const statsCard = document.getElementById("bst-stats-card");
+            const anchor = (statsCard && statsCard.parentElement) || document.querySelector("#root > div") || document.body;
+            card = document.createElement("div");
+            card.id = "bst-team-card";
+            card.style.cssText =
+              "background:#14120c;border:1.5px solid rgba(212,175,55,0.45);border-radius:18px;padding:14px;margin:12px 0;color:#F5F1E6;display:grid;gap:10px;";
+            if (statsCard && statsCard.nextSibling) {
+              anchor.insertBefore(card, statsCard.nextSibling);
+            } else {
+              anchor.appendChild(card);
+            }
+          }
+
+          const sig = `${code}|${teamCountText}|${balanceText}|${invitedBy}|${cachedTeamList.length}|${cachedLevelStats.l1Earn}|${cachedLevelStats.l2Earn}|${cachedLevelStats.l3Earn}`;
+          if (card.dataset.bstRefSig === sig) return;
+          card.dataset.bstRefSig = sig;
+
+          const memberNotice =
+            cachedTeamCount && cachedTeamCount > 0
+              ? `<div style="background:#153022;border:1px solid #34d399;border-radius:10px;padding:8px 10px;font-size:12px;color:#c8f7dc;text-align:center;">يوجد لديك <strong>${cachedTeamCount}</strong> مستخدم مسجل عبر رابطك أو كودك!</div>`
+              : `<div style="background:#1c1a16;border:1px solid rgba(212,175,55,0.2);border-radius:10px;padding:8px 10px;font-size:12px;color:#d6c79c;text-align:center;">لا يوجد مسجلون بعد — شارك رابطك أو كودك لربح <strong>12% L1</strong> و<strong>3% L2</strong> و<strong>1% L3</strong>.</div>`;
+
+          const manualRefBox =
+            invitedBy === "مباشر"
+              ? `<div style="display:flex;gap:8px;align-items:center;">
+                  <input id="bst-manual-ref-input" type="text" placeholder="أدخل كود إحالة الداعي (اختياري)" style="flex:1;min-width:0;background:#0c0b08;border:1px solid rgba(212,175,55,0.35);border-radius:10px;padding:9px 10px;color:#F5F1E6;font-size:12px;text-align:right;" />
+                  <button id="bst-save-manual-ref-btn" type="button" style="flex-shrink:0;padding:9px 14px;border-radius:10px;border:1px solid #f7c948;background:#241c0b;color:#f7c948;font-size:12px;font-weight:700;cursor:pointer;">حفظ الكود</button>
+                </div>`
+              : "";
+
+          const membersRows = cachedTeamList.slice(0, 5).map((m, idx) => {
+            const mCode = m.referral_code || fallbackRefCodeFromUserId(m.id);
+            const dateStr = m.created_at ? new Date(m.created_at).toLocaleDateString("ar-MA") : "";
+            return `<div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 8px;background:#1c1a16;border-radius:8px;">
+              <span style="color:#f7c948;">#${idx + 1} — ${mCode}</span>
+              <span style="color:#b8b09c;">${dateStr}</span>
+            </div>`;
+          }).join("");
+
+          card.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="font-size:15px;font-weight:700;color:#f7c948;">فريقي والعمولات (L1 12% • L2 3% • L3 1%)</div>
+              <button id="bst-copy-code-btn" type="button" style="background:#241c0b;border:1px solid rgba(247,201,72,0.5);border-radius:8px;padding:4px 10px;font-size:11px;color:#f7c948;cursor:pointer;">كودك: <strong>${code}</strong> (نسخ)</button>
+            </div>
+            ${memberNotice}
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="bst-my-invite-link" type="text" readonly value="${inviteLink}" style="flex:1;min-width:0;background:#0c0b08;border:1px solid rgba(212,175,55,0.35);border-radius:10px;padding:9px 10px;color:#f7c948;font-size:12px;direction:ltr;text-align:left;" />
+              <button id="bst-copy-invite-btn" type="button" style="flex-shrink:0;padding:9px 14px;border-radius:10px;border:0;background:#e6c45d;color:#111;font-size:12px;font-weight:700;cursor:pointer;">نسخ الرابط</button>
+            </div>
+            ${manualRefBox}
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;">
+              <div style="background:#1c1a16;border-radius:12px;padding:10px;">
+                <div style="font-size:11px;color:#b8b09c;">عدد المسجلين (L1)</div>
+                <div style="font-size:16px;font-weight:700;color:#f7c948;margin-top:2px;">${teamCountText}</div>
+              </div>
+              <div style="background:#1c1a16;border-radius:12px;padding:10px;">
+                <div style="font-size:11px;color:#b8b09c;">إجمالي أرباح الفريق</div>
+                <div style="font-size:14px;font-weight:700;color:#34d399;margin-top:2px;">${balanceText}</div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;">
+              <div style="background:#1c1a16;border-radius:10px;padding:8px;">
+                <div style="font-size:10px;color:#d6c79c;">L1 (12%)</div>
+                <div style="font-size:12px;font-weight:700;color:#f7c948;margin-top:2px;">${fmt(cachedLevelStats.l1Earn)}</div>
+              </div>
+              <div style="background:#1c1a16;border-radius:10px;padding:8px;">
+                <div style="font-size:10px;color:#d6c79c;">L2 (3%)</div>
+                <div style="font-size:12px;font-weight:700;color:#f7c948;margin-top:2px;">${fmt(cachedLevelStats.l2Earn)}</div>
+              </div>
+              <div style="background:#1c1a16;border-radius:10px;padding:8px;">
+                <div style="font-size:10px;color:#d6c79c;">L3 (1%)</div>
+                <div style="font-size:12px;font-weight:700;color:#f7c948;margin-top:2px;">${fmt(cachedLevelStats.l3Earn)}</div>
+              </div>
+            </div>
+            ${membersRows ? `<div style="display:grid;gap:6px;margin-top:2px;"><div style="font-size:12px;color:#d6c79c;">آخر المسجلين في فريقك:</div>${membersRows}</div>` : ""}
+          `;
+
+          const copyBtn = document.getElementById("bst-copy-invite-btn");
+          if (copyBtn) copyBtn.onclick = function () { copyText(inviteLink, this); };
+
+          const copyCodeBtn = document.getElementById("bst-copy-code-btn");
+          if (copyCodeBtn) copyCodeBtn.onclick = function () { copyText(code, this); };
+
+          const saveManualBtn = document.getElementById("bst-save-manual-ref-btn");
+          if (saveManualBtn) {
+            saveManualBtn.onclick = function () {
+              const inp = document.getElementById("bst-manual-ref-input");
+              saveManualReferralCode(auth, inp ? inp.value : "");
+            };
+          }
+        }
+
         const origFetch = window.fetch.bind(window);
         window.fetch = async function (input, init) {
           try {
@@ -424,6 +717,10 @@
                 parsed.bank_key = bankObj.key;
                 parsed.bank_name = bankObj.label;
                 parsed.payment_method = bankObj.label;
+                const savedRef = captureInviteCode();
+                if (savedRef && !parsed.referred_by) {
+                  parsed.referred_by = savedRef;
+                }
                 if (ribVal && isWithdraw && !parsed.rib) {
                   parsed.rib = ribVal;
                 }
@@ -433,19 +730,6 @@
           } catch (_) {}
           return origFetch(input, init);
         };
-
-        function captureInviteCode() {
-          try {
-            const match = window.location.href.match(/[?&]invite=([0-9A-Za-z_-]+)/);
-            if (match && match[1]) {
-              localStorage.setItem("bst_referral_code", match[1]);
-              return match[1];
-            }
-            return localStorage.getItem("bst_referral_code") || null;
-          } catch (_) {
-            return null;
-          }
-        }
 
         function showVipBanner(msg, isError, seq) {
           if (!document.body) return;
@@ -489,7 +773,7 @@
         function hideEdgeFunctionWarning() {
           if (!document.body) return;
           document.querySelectorAll("div, p, span").forEach((el) => {
-            if (el.id === "bst-vip-banner" || el.id === "bst-deposit-debug" || el.id === "bst-stats-card" || el.id === "bst-deposit-banks-box" || el.id === "bst-withdraw-banks-box") return;
+            if (el.id === "bst-vip-banner" || el.id === "bst-deposit-debug" || el.id === "bst-stats-card" || el.id === "bst-team-card" || el.id === "bst-deposit-banks-box" || el.id === "bst-withdraw-banks-box") return;
             if (el.children.length > 2) return;
             const text = (el.textContent || "").trim();
             if (text.includes("Edge Function") && text.includes("تفعيل الباقات")) {
@@ -503,7 +787,7 @@
           const num = target.replace("VIP", "");
           const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const labelEl = els.find((el) => {
-            if (el.closest("#bst-stats-card, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-banks-box")) return false;
+            if (el.closest("#bst-stats-card, #bst-team-card, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-banks-box")) return false;
             const t = (el.textContent || "").trim().toUpperCase().replace(/\s+/g, "");
             return t === target || t === "VIP" + num;
           });
@@ -555,14 +839,15 @@
             displayObserver.observe(document.body, { childList: true, subtree: true });
           }
         }
-                function replaceRipInDom(newRip) {
+
+        function replaceRipInDom(newRip) {
           if (!newRip || !document.body || ripReplacing) return;
           ripReplacing = true;
           try {
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
             while ((node = walker.nextNode())) {
-              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal")) continue;
+              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal, #bst-team-card")) continue;
               if (node.nodeValue && OLD_RIP && node.nodeValue.includes(OLD_RIP)) {
                 node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
               }
@@ -574,7 +859,7 @@
 
             document.querySelectorAll("button").forEach((btn) => {
               if ((btn.textContent || "").trim() !== "نسخ") return;
-              if (btn.closest("#bst-bank-info-modal, #bst-deposit-banks-box, #bst-withdraw-banks-box")) return;
+              if (btn.closest("#bst-bank-info-modal, #bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-team-card")) return;
               const parent = btn.parentElement;
               if (!parent) return;
               const holder = Array.from(parent.querySelectorAll("div, span, p")).find((el) => {
@@ -630,7 +915,7 @@
               const ripObserver = new MutationObserver((mutations) => {
                 const onlyOurs = mutations.every((m) => {
                   const t = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
-                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card");
+                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card");
                 });
                 if (onlyOurs) return;
                 clearTimeout(mountTimer);
@@ -638,14 +923,14 @@
                   removeFloatingSwitcher();
                   if (!ripReplacing && latestRip) replaceRipInDom(latestRip);
                   mountBankSections();
+                  mountReferralCard();
                 }, 180);
               });
               ripObserver.observe(document.body, { childList: true, subtree: true });
             }
           } catch (_) {}
         }
-
-        function extractAuthInfo() {
+                      function extractAuthInfo() {
           try {
             for (let i = 0; i < localStorage.length; i++) {
               const key = localStorage.key(i);
@@ -769,6 +1054,7 @@
 
           dbSyncInFlight = true;
           try {
+            syncReferralProfile(auth);
             for (const table of SUBSCRIPTIONS_TABLES) {
               const url =
                 `${SUPABASE_URL}/rest/v1/${table}` +
@@ -897,6 +1183,7 @@
           if (!document.body) return;
           hideEdgeFunctionWarning();
           applyCatalogDisplayOverrides();
+          mountReferralCard();
           if (document.getElementById("bst-stats-card")) {
             renderStatsValues();
             return;
@@ -952,6 +1239,7 @@
           vip1Card.parentElement.insertBefore(card, vip1Card);
           renderStatsValues();
           startResetCountdown();
+          mountReferralCard();
           syncVipFromDatabase(true);
         }
 
@@ -960,6 +1248,7 @@
           captureInviteCode();
           syncRip();
           mountBankSections();
+          mountReferralCard();
           syncVipFromDatabase(true);
           hideEdgeFunctionWarning();
           applyCatalogDisplayOverrides();
@@ -970,7 +1259,7 @@
           "click",
           (ev) => {
             const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-            if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal")) {
+            if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal, #bst-team-card")) {
               const btnText = (btn.textContent || "").trim();
               const isVipActivate =
                 /^تفعيل(\s|$)/i.test(btnText) &&
@@ -996,6 +1285,7 @@
             setTimeout(() => {
               mountBankSections();
               mountStatsOnce();
+              mountReferralCard();
             }, 220);
           },
           true
