@@ -125,8 +125,7 @@
             `;
           }).join("");
         }
-
-        function renderSelectedPaymentBox(mode) {
+                function renderSelectedPaymentBox(mode) {
           const activeKey = mode === "withdraw" ? selectedWithdrawBank : selectedDepositBank;
           const bank = BANKS.find((b) => b.key === activeKey) || BANKS[0];
           const title = mode === "withdraw"
@@ -160,7 +159,8 @@
             }
           });
         }
-                      function applyBankFormTextsInDom(bankObj, ribValue) {
+
+        function applyBankFormTextsInDom(bankObj, ribValue) {
           if (!document.body || !bankObj) return;
           const label = bankObj.label;
 
@@ -303,8 +303,7 @@
             }
           });
         }
-
-        let lastDepSig = "";
+                let lastDepSig = "";
         let lastWitSig = "";
         function syncBankUiInDom() {
           const depBox = document.getElementById("bst-deposit-banks-box");
@@ -441,10 +440,68 @@
           }
         }
 
-        function buildInviteUrl(code) {
+        function isInviteTabActive() {
+          const txt = document.body ? (document.body.innerText || "") : "";
+          const hasInviteSection =
+            txt.includes("رمز الدعوة الخاص بي") ||
+            txt.includes("رابط الدعوة") ||
+            txt.includes("أرباح عمولة عند إيداع أصدقائك المدعوين");
+          const activeNav = Array.from(document.querySelectorAll("nav button, nav a, footer button, footer a, [role='tab']")).find(
+            (el) => {
+              const t = (el.textContent || "").trim();
+              const aria = el.getAttribute("aria-selected") === "true" || el.className.includes("active");
+              return t.includes("ادع الأصدقاء") && aria;
+            }
+          );
+          return Boolean(activeNav || hasInviteSection);
+        }
+
+        function readPageInviteCode() {
+          const els = Array.from(document.querySelectorAll("div, span, p, input"));
+          for (const el of els) {
+            const t = (el.textContent || "").trim();
+            if (t === "رمز الدعوة الخاص بي" && el.nextElementSibling) {
+              const val = (el.nextElementSibling.textContent || "").replace(/نسخ/g, "").trim();
+              if (/^[0-9A-Za-z_-]{4,20}$/.test(val)) return val;
+            }
+          }
+          const inp = Array.from(document.querySelectorAll("input")).find((i) =>
+            (i.value || "").includes("invite=")
+          );
+          if (inp) {
+            const m = inp.value.match(/[?&]invite=([0-9A-Za-z_-]+)/);
+            if (m && m[1]) return m[1];
+          }
+          return "";
+        }
+
+        function syncPageInviteDom(code, inviteLink) {
+          if (!code || !inviteLink) return;
+          const labels = Array.from(document.querySelectorAll("div, span, p, label"));
+          labels.forEach((el) => {
+            if (el.closest("#bst-team-card")) return;
+            const t = (el.textContent || "").trim();
+            if (t === "رمز الدعوة الخاص بي" && el.parentElement) {
+              const codeHolder = Array.from(el.parentElement.querySelectorAll("div, span, p")).find((x) => {
+                const xt = (x.textContent || "").trim();
+                return xt && xt !== "رمز الدعوة الخاص بي" && xt !== "نسخ" && /^[0-9A-Za-z_-]{4,20}$/.test(xt);
+              });
+              if (codeHolder && codeHolder.textContent.trim() !== code) {
+                codeHolder.textContent = code;
+              }
+            }
+            if (t === "رابط الدعوة" && el.parentElement) {
+              const linkHolder = el.parentElement.querySelector("input, a, div, span");
+              if (linkHolder && linkHolder !== el) {
+                if (linkHolder.tagName === "INPUT") linkHolder.value = inviteLink;
+                else if (!linkHolder.textContent.includes("رابط الدعوة")) linkHolder.textContent = inviteLink;
+              }
+            }
+          });
+        }
+                function buildInviteUrl(code) {
           if (!code) return "";
-          const base = `${window.location.origin}${window.location.pathname.replace(/\/[^/]*$/, "/")}`;
-          return `${base}?invite=${encodeURIComponent(code)}`;
+          return `${window.location.origin}/register?invite=${encodeURIComponent(code)}`;
         }
 
         function fallbackRefCodeFromUserId(userId) {
@@ -589,38 +646,50 @@
           referralSyncedForUser = auth.userId;
           mountReferralCard();
         }
-                      function mountReferralCard() {
+
+        function mountReferralCard() {
           if (!document.body) return;
-          const auth = extractAuthInfo();
           const existing = document.getElementById("bst-team-card");
 
-          if (!auth) {
+          if (!isInviteTabActive()) {
             if (existing) existing.remove();
             return;
           }
 
-          if (referralSyncedForUser !== auth.userId && !dbSyncInFlight) {
+          const auth = extractAuthInfo();
+          const pageCode = readPageInviteCode();
+          const code = (pageCode || cachedUserRefCode || (auth ? fallbackRefCodeFromUserId(auth.userId) : "")).trim();
+          if (!code) return;
+
+          cachedUserRefCode = code;
+          const inviteLink = buildInviteUrl(code);
+          syncPageInviteDom(code, inviteLink);
+
+          if (auth && referralSyncedForUser !== auth.userId && !dbSyncInFlight) {
             syncReferralProfile(auth);
           }
 
-          const code = (cachedUserRefCode || fallbackRefCodeFromUserId(auth.userId)).toUpperCase();
-          const inviteLink = buildInviteUrl(code);
           const invitedBy = captureInviteCode() || "مباشر";
           const teamCountText = cachedTeamCount === null ? "0" : String(cachedTeamCount);
           const balanceText = cachedReferralBalance === null ? "0.00 د.م" : fmt(cachedReferralBalance);
 
           let card = existing;
           if (!card) {
-            const statsCard = document.getElementById("bst-stats-card");
-            const anchor = (statsCard && statsCard.parentElement) || document.querySelector("#root > div") || document.body;
+            const anchorEl = Array.from(document.querySelectorAll("button, a, div")).find((el) =>
+              (el.textContent || "").trim() === "إيداع الآن"
+            );
+            const container = (anchorEl && anchorEl.closest("section, article, [class*='space-y'], [class*='grid']")?.parentElement)
+              || (anchorEl && anchorEl.parentElement)
+              || document.querySelector("#root > div")
+              || document.body;
             card = document.createElement("div");
             card.id = "bst-team-card";
             card.style.cssText =
               "background:#14120c;border:1.5px solid rgba(212,175,55,0.45);border-radius:18px;padding:14px;margin:12px 0;color:#F5F1E6;display:grid;gap:10px;";
-            if (statsCard && statsCard.nextSibling) {
-              anchor.insertBefore(card, statsCard.nextSibling);
+            if (anchorEl && anchorEl.parentElement) {
+              anchorEl.parentElement.insertAdjacentElement("afterend", card);
             } else {
-              anchor.appendChild(card);
+              container.appendChild(card);
             }
           }
 
@@ -634,32 +703,19 @@
               : `<div style="background:#1c1a16;border:1px solid rgba(212,175,55,0.2);border-radius:10px;padding:8px 10px;font-size:12px;color:#d6c79c;text-align:center;">لا يوجد مسجلون بعد — شارك رابطك أو كودك لربح <strong>12% L1</strong> و<strong>3% L2</strong> و<strong>1% L3</strong>.</div>`;
 
           const manualRefBox =
-            invitedBy === "مباشر"
+            auth && invitedBy === "مباشر"
               ? `<div style="display:flex;gap:8px;align-items:center;">
                   <input id="bst-manual-ref-input" type="text" placeholder="أدخل كود إحالة الداعي (اختياري)" style="flex:1;min-width:0;background:#0c0b08;border:1px solid rgba(212,175,55,0.35);border-radius:10px;padding:9px 10px;color:#F5F1E6;font-size:12px;text-align:right;" />
                   <button id="bst-save-manual-ref-btn" type="button" style="flex-shrink:0;padding:9px 14px;border-radius:10px;border:1px solid #f7c948;background:#241c0b;color:#f7c948;font-size:12px;font-weight:700;cursor:pointer;">حفظ الكود</button>
                 </div>`
               : "";
 
-          const membersRows = cachedTeamList.slice(0, 5).map((m, idx) => {
-            const mCode = m.referral_code || fallbackRefCodeFromUserId(m.id);
-            const dateStr = m.created_at ? new Date(m.created_at).toLocaleDateString("ar-MA") : "";
-            return `<div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 8px;background:#1c1a16;border-radius:8px;">
-              <span style="color:#f7c948;">#${idx + 1} — ${mCode}</span>
-              <span style="color:#b8b09c;">${dateStr}</span>
-            </div>`;
-          }).join("");
-
           card.innerHTML = `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="font-size:15px;font-weight:700;color:#f7c948;">فريقي والعمولات (L1 12% • L2 3% • L3 1%)</div>
-              <button id="bst-copy-code-btn" type="button" style="background:#241c0b;border:1px solid rgba(247,201,72,0.5);border-radius:8px;padding:4px 10px;font-size:11px;color:#f7c948;cursor:pointer;">كودك: <strong>${code}</strong> (نسخ)</button>
+              <div style="font-size:14px;font-weight:700;color:#f7c948;">إحصائيات الفريق (L1 12% • L2 3% • L3 1%)</div>
+              <button id="bst-copy-code-btn" type="button" style="background:#241c0b;border:1px solid rgba(247,201,72,0.5);border-radius:8px;padding:4px 10px;font-size:11px;color:#f7c948;cursor:pointer;">الرمز: <strong>${code}</strong></button>
             </div>
             ${memberNotice}
-            <div style="display:flex;gap:8px;align-items:center;">
-              <input id="bst-my-invite-link" type="text" readonly value="${inviteLink}" style="flex:1;min-width:0;background:#0c0b08;border:1px solid rgba(212,175,55,0.35);border-radius:10px;padding:9px 10px;color:#f7c948;font-size:12px;direction:ltr;text-align:left;" />
-              <button id="bst-copy-invite-btn" type="button" style="flex-shrink:0;padding:9px 14px;border-radius:10px;border:0;background:#e6c45d;color:#111;font-size:12px;font-weight:700;cursor:pointer;">نسخ الرابط</button>
-            </div>
             ${manualRefBox}
             <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center;">
               <div style="background:#1c1a16;border-radius:12px;padding:10px;">
@@ -685,25 +741,20 @@
                 <div style="font-size:12px;font-weight:700;color:#f7c948;margin-top:2px;">${fmt(cachedLevelStats.l3Earn)}</div>
               </div>
             </div>
-            ${membersRows ? `<div style="display:grid;gap:6px;margin-top:2px;"><div style="font-size:12px;color:#d6c79c;">آخر المسجلين في فريقك:</div>${membersRows}</div>` : ""}
           `;
-
-          const copyBtn = document.getElementById("bst-copy-invite-btn");
-          if (copyBtn) copyBtn.onclick = function () { copyText(inviteLink, this); };
 
           const copyCodeBtn = document.getElementById("bst-copy-code-btn");
           if (copyCodeBtn) copyCodeBtn.onclick = function () { copyText(code, this); };
 
           const saveManualBtn = document.getElementById("bst-save-manual-ref-btn");
-          if (saveManualBtn) {
+          if (saveManualBtn && auth) {
             saveManualBtn.onclick = function () {
               const inp = document.getElementById("bst-manual-ref-input");
               saveManualReferralCode(auth, inp ? inp.value : "");
             };
           }
         }
-
-        const origFetch = window.fetch.bind(window);
+                const origFetch = window.fetch.bind(window);
         window.fetch = async function (input, init) {
           try {
             const url = typeof input === "string" ? input : input?.url || "";
@@ -930,7 +981,8 @@
             }
           } catch (_) {}
         }
-                      function extractAuthInfo() {
+
+        function extractAuthInfo() {
           try {
             for (let i = 0; i < localStorage.length; i++) {
               const key = localStorage.key(i);
