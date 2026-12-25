@@ -261,6 +261,17 @@
       }
     }
 
+    function pickFirstValue(obj, keys) {
+      if (!obj || typeof obj !== "object") return "";
+      for (const k of keys) {
+        const v = obj[k];
+        if (v !== undefined && v !== null && String(v).trim() !== "") {
+          return String(v).trim();
+        }
+      }
+      return "";
+    }
+
     function getBankName(r) {
       return r.bank_name || r.bank || r["البنك"] || r["اسم_البنك"] || r.method || r.payment_method || "غير محدد";
     }
@@ -270,14 +281,34 @@
     }
 
     function getTxRef(r) {
-      return r.tx_ref || r.reference || r.operation_number || r.tx_number || r["رقم_العملية"] || r["رقم العملية"] || "";
+      const directKeys = [
+        "tx_ref", "txRef", "reference", "ref", "operation_number", "operation_no",
+        "operation_id", "transaction_id", "transaction_ref", "tx_id", "tx_number",
+        "transfer_number", "transfer_ref", "deposit_ref", "code",
+        "رقم_العملية", "رقم العملية", "رقم_المعاملة", "رقم المعاملة", "المرجع"
+      ];
+
+      const direct = pickFirstValue(r, directKeys);
+      if (direct) return direct;
+
+      const nestedContainers = [r.metadata, r.meta, r.details, r.extra, r.payload];
+      for (const box of nestedContainers) {
+        let parsed = box;
+        if (typeof parsed === "string") {
+          try { parsed = JSON.parse(parsed); } catch { parsed = null; }
+        }
+        const nested = pickFirstValue(parsed, directKeys);
+        if (nested) return nested;
+      }
+
+      return "";
     }
 
     function getReceiptName(r) {
       return r.receipt_name || r.receipt || r.proof_name || r["اسم_الوصل"] || r["اسم الوصل"] || "";
     }
 
-    async function copyText(text) {
+    async function copyText(text, label = "القيمة") {
       const msgEl = document.getElementById("actionMsg");
       try {
         if (navigator.clipboard && window.isSecureContext) {
@@ -292,7 +323,7 @@
           document.execCommand("copy");
           ta.remove();
         }
-        showMsg(msgEl, "تم نسخ الحساب البنكي.", 1500);
+        showMsg(msgEl, `تم نسخ ${label}.`, 1500);
       } catch {
         showMsg(msgEl, "تعذر النسخ تلقائياً.", 2000);
       }
@@ -373,7 +404,7 @@
         copyBtn.className = "copy-btn";
         copyBtn.type = "button";
         copyBtn.textContent = "نسخ";
-        copyBtn.addEventListener("click", () => copyText(ribVal));
+        copyBtn.addEventListener("click", () => copyText(ribVal, "الحساب البنكي"));
         ribWrap.appendChild(copyBtn);
       }
 
@@ -456,19 +487,28 @@
         copyBtn.className = "copy-btn";
         copyBtn.type = "button";
         copyBtn.textContent = "نسخ";
-        copyBtn.addEventListener("click", () => copyText(ribVal));
+        copyBtn.addEventListener("click", () => copyText(ribVal, "الحساب البنكي"));
         ribWrap.appendChild(copyBtn);
       }
 
-      const nodes = [bankLine, amountLine, playerLine, userLine, ribWrap];
+      const txWrap = document.createElement("div");
+      txWrap.className = "rib-wrap";
+      txWrap.innerHTML = '<strong>رقم العملية:</strong> ';
+      const txSpan = document.createElement("span");
+      txSpan.className = "highlight-rib";
+      txSpan.textContent = txRef || "غير مسجّل";
+      txWrap.appendChild(txSpan);
 
       if (txRef) {
-        const txLine = document.createElement("div");
-        txLine.className = "row-line";
-        txLine.innerHTML = '<strong>رقم العملية:</strong> ';
-        txLine.appendChild(document.createTextNode(String(txRef)));
-        nodes.push(txLine);
+        const copyTxBtn = document.createElement("button");
+        copyTxBtn.className = "copy-btn";
+        copyTxBtn.type = "button";
+        copyTxBtn.textContent = "نسخ";
+        copyTxBtn.addEventListener("click", () => copyText(txRef, "رقم العملية"));
+        txWrap.appendChild(copyTxBtn);
       }
+
+      const nodes = [bankLine, amountLine, playerLine, userLine, ribWrap, txWrap];
 
       if (receiptName) {
         const recLine = document.createElement("div");
