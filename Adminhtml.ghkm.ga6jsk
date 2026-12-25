@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة الإدارة - BST</title>
+  <style>
+    :root {
+      --bg-void: #070709;
+      --bg-panel: #121216;
+      --bg-card: #18181f;
+      --bg-card-hover: #202029;
+      --border-gold: rgba(245, 196, 67, 0.35);
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --gold: #f5c443;
+      --gold-bright: #ffd966;
+      --gold-dim: rgba(245, 196, 67, 0.14);
+      --text-main: #f6f4ee;
+      --text-muted: #b6b0a2;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      padding: 18px 14px 44px;
+      background:
+        radial-gradient(circle at top center, rgba(245, 196, 67, 0.12), transparent 45%),
+        var(--bg-void);
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+
+    .container { max-width: 780px; margin: 0 auto; }
+
+    .box {
+      background: linear-gradient(180deg, #16161c 0%, #0e0e12 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      color: var(--gold-bright);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    label { display: block; margin: 10px 0 6px; font-size: 13px; color: var(--text-muted); }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 196, 67, 0.28);
+      background: #09090c;
+      color: var(--text-main);
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(245, 196, 67, 0.16); }
+
+    button {
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--gold-bright), #c99214);
+      color: #09090b;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.06); }
+    button:active:not(:disabled) { transform: scale(0.99); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    button.secondary {
+      background: #14141a;
+      color: var(--gold-bright);
+      border: 1px solid var(--border-gold);
+      font-weight: 700;
+    }
+
+    .msg {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #0a0a0d;
+      border: 1px solid rgba(245, 196, 67, 0.25);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .hidden { display: none; }
+
+    .vip-hero-card {
+      background: linear-gradient(180deg, #1b1913 0%, #0d0d10 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+
+    .vip-hero-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(245, 196, 67, 0.22);
+    }
+
+    .vip-hero-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+
+    .vip-hero-title .bar {
+      width: 3px;
+      height: 22px;
+      background: var(--gold);
+      border-radius: 4px;
+    }
+
+    .vip-top-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-box {
+      background: #101015;
+      border: 1px solid rgba(245, 196, 67, 0.28);
+      border-radius: 12px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .kpi-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 17px; font-weight: 800; color: var(--gold-bright); }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+    .vip-dual-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .vip-sub-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #0c0c10;
+      border: 1px solid rgba(245, 196, 67, 0.25);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 13px;
+    }
+
+    .vip-sub-table th {
+      background: rgba(245, 196, 67, 0.14);
+      color: var(--gold-bright);
+      padding: 9px 8px;
+      font-weight: 800;
+      border-bottom: 1px solid rgba(245, 196, 67, 0.25);
+      text-align: center;
+    }
+
+    .vip-sub-table td {
+      padding: 8px 8px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+    }
+
+    .vip-sub-table tr:last-child td { border-bottom: 0; }
+    .vip-tier-badge { color: var(--gold); font-weight: 800; }
+
+    .mini-refresh-btn {
+      width: auto;
+      margin-top: 0;
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .section-accordion {
+      background: linear-gradient(180deg, #181713 0%, #0d0d10 100%);
+      border: 1px solid var(--border-gold);
+      border-radius: 16px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      margin: 0;
+      padding: 15px 16px;
+      background: transparent;
+      color: var(--text-main);
+      border: 0;
+      border-radius: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: right;
+    }
+    .accordion-trigger:hover { background: rgba(245, 196, 67, 0.07); filter: none; }
+
+    .accordion-right { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+    .accordion-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: var(--gold-dim); border: 1px solid var(--border-gold);
+      color: var(--gold-bright); display: grid; place-items: center; font-size: 18px; flex-shrink: 0;
+    }
+
+    .accordion-divider { width: 2px; height: 24px; background: var(--gold); border-radius: 2px; flex-shrink: 0; }
+    .accordion-title { font-size: 16px; font-weight: 800; color: var(--text-main); }
+
+    .accordion-counter {
+      background: #09090c; border: 1px solid var(--border-gold); border-radius: 10px;
+      padding: 6px 12px; text-align: center; min-width: 88px; flex-shrink: 0;
+    }
+    .accordion-counter .c-label { font-size: 11px; color: var(--text-muted); }
+    .accordion-counter .c-val { font-size: 16px; font-weight: 800; color: var(--gold-bright); margin-top: 2px; }
+
+    .accordion-body { padding: 0 16px 16px; border-top: 1px solid rgba(245, 196, 67, 0.16); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .stat-card { border: 1px solid rgba(245, 196, 67, 0.25); border-radius: 12px; padding: 12px; background: #0d0d11; }
+    .stat-label { font-size: 12px; color: var(--text-muted); }
+    .stat-value { margin-top: 6px; font-size: 17px; font-weight: 800; color: var(--gold-bright); }
+    .stat-sub { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+
+    .row { border: 1px solid rgba(245, 196, 67, 0.22); border-radius: 12px; padding: 12px; margin-top: 10px; background: #0c0c10; }
+    .row div { margin-top: 4px; font-size: 14px; word-break: break-word; }
+    .row-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .row-actions button { margin-top: 0; padding: 10px; font-size: 13px; }
+    .approve { background: var(--green); color: #07130b; }
+    .reject { background: var(--red); color: #fff; }
+    .badge-ok { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.16); color: #4ade80; font-size: 12px; font-weight: 700; }
+    .badge-team { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(245, 196, 67, 0.16); color: var(--gold-bright); font-size: 12px; font-weight: 700; }
+    a.receipt-link { color: var(--gold-bright); text-decoration: underline; }
+
+    .inline-copy-wrap { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+    .copy-mini {
+      width: auto; margin: 0; padding: 3px 8px; font-size: 11px; border-radius: 6px;
+      background: #1f1f27; color: var(--text-main); border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .highlight-rib {
+      display: inline-block; padding: 4px 8px; border-radius: 6px;
+      background: rgba(245, 196, 67, 0.14); border: 1px solid rgba(245, 196, 67, 0.45);
+      color: var(--gold-bright); font-weight: 700; direction: ltr;
+    }
+
+    .highlight-tx {
+      display: inline-block; padding: 4px 8px; border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f6f4ee; font-weight: 700; direction: ltr;
+    }
+
+    .team-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      align-items: center;
+    }
+    .team-toolbar input { flex: 1; min-width: 200px; margin-top: 0; }
+    .team-toolbar button { width: auto; margin-top: 0; padding: 11px 14px; font-size: 13px; }
+
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .level-pill {
+      background: #14141b;
+      border: 1px solid rgba(245, 196, 67, 0.24);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+    }
+    .level-pill strong { display: block; font-size: 15px; color: var(--gold-bright); margin-top: 2px; }
+
+    .fin-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .fin-pill {
+      background: #111116;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+    }
+    .fin-pill strong { display: block; font-size: 14px; margin-top: 2px; }
+    .profit-pos { color: #4ade80; }
+    .profit-neg { color: #f87171; }
+
+    @media (max-width: 620px) {
+      .vip-top-kpis, .stats-grid, .levels-grid, .fin-grid { grid-template-columns: 1fr; }
+      .vip-dual-grid { grid-template-columns: 1fr; }
+      .accordion-title { font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="loginBox" class="box">
+      <h2>👑 تسجيل دخول الإدارة</h2>
+      <label for="email">البريد الإلكتروني للإدارة</label>
+      <input id="email" type="email" autocomplete="username" placeholder="admin@example.com" />
+      <label for="password">كلمة المرور</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+      <button id="loginBtn" type="button">دخول</button>
+      <div id="loginMsg" class="msg hidden"></div>
+    </div>
+
+    <div id="panelBox" class="hidden">
+      <div class="vip-hero-card">
+        <div class="vip-hero-header">
+          <div class="vip-hero-title">
+            <span class="bar"></span>
+            <span>إحصائيات باقات VIP</span>
+            <span>👑</span>
+          </div>
+          <button id="refreshVipStatsBtn" class="secondary mini-refresh-btn" type="button">تحديث</button>
+        </div>
+
+        <div class="vip-top-kpis">
+          <div class="kpi-box">
+            <div class="kpi-label">إجمالي المشتركين</div>
+            <div id="vipTotalUsers" class="kpi-value">0</div>
+            <div class="kpi-sub">مميزون عبر الباقات</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">الاشتراكات النشطة</div>
+            <div id="vipTotalActive" class="kpi-value">0</div>
+            <div class="kpi-sub">حالة active</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">مجموع مبالغ الباقات</div>
+            <div id="vipTotalAmount" class="kpi-value">0</div>
+            <div class="kpi-sub">إجمالي الاشتراكات</div>
+          </div>
+        </div>
+        <div id="vipStatsTableWrap"></div>
+      </div>
+
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="teamsBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">👥</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">إحصاءات الفرق والمستخدمين (L1 / L2 / L3 + الربح)</span>
+          </span>
+          <span class="accordion-counter">
+            <div class="c-label">أصحاب فرق</div>
+            <div id="teamsOwnersCount" class="c-val">0</div>
+          </span>
+        </button>
+        <div id="teamsBody" class="accordion-body hidden">
+          <div class="team-toolbar">
+            <input id="teamSearchInput" type="text" placeholder="بحث بالبريد، الكود، أو UUID..." />
+            <button id="toggleOnlyTeamsBtn" class="secondary" type="button">عرض أصحاب الفرق فقط</button>
+            <button id="refreshTeamsBtn" class="secondary" type="button">تحديث الفرق</button>
+          </div>
+          <div id="teamsSummaryMsg" class="msg hidden"></div>
+          <div id="teamsList"></div>
+        </div>
+      </div>
+
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="ribBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">🏦</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">إدارة أرقام RIB للبنوك</span>
+          </span>
+        </button>
+        <div id="ribBody" class="accordion-body hidden">
+          <label for="ribCihInput">RIB بنك CIH Bank (rib_cih)</label>
+          <input id="ribCihInput" type="text" dir="ltr" placeholder="مثال: 230810..." />
+          <label for="ribBaridInput">RIB بريد البنك (rib_albarid_bank)</label>
+          <input id="ribBaridInput" type="text" dir="ltr" placeholder="مثال: 350810..." />
+          <label for="ribWafaInput">RIB التجاري وفا بنك (rib_wafa_cash)</label>
+          <input id="ribWafaInput" type="text" dir="ltr" placeholder="مثال: 007810..." />
+          <button id="saveRibsBtn" type="button">حفظ أرقام RIB للبنوك</button>
+          <button id="refreshRibsBtn" class="secondary" type="button">إعادة تحميل RIB من قاعدة البيانات</button>
+          <div id="ribsMsg" class="msg hidden"></div>
+        </div>
+      </div>
+
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="depositAddBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">👛</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">إضافة رصيد</span>
+          </span>
+        </button>
+        <div id="depositAddBody" class="accordion-body hidden">
+          <label for="userId">البريد الإلكتروني أو معرّف المستخدم (Email / UUID)</label>
+          <input id="userId" type="text" placeholder="player@example.com أو UUID" />
+          <label for="amount">المبلغ</label>
+          <input id="amount" type="number" step="0.01" placeholder="500" />
+          <button id="depositBtn" type="button">إضافة رصيد</button>
+          <div id="depositMsg" class="msg hidden"></div>
+        </div>
+      </div>
+
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="withdrawalsBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">⤴️</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">طلبات السحب المعلقة</span>
+          </span>
+          <span class="accordion-counter">
+            <div class="c-label">عدد الطلبات</div>
+            <div id="withdrawalsCount" class="c-val">0</div>
+          </span>
+        </button>
+        <div id="withdrawalsBody" class="accordion-body hidden">
+          <button id="refreshBtn" class="secondary" type="button">تحديث القائمة</button>
+          <div id="withdrawalsActionMsg" class="msg hidden"></div>
+          <div id="withdrawalsList"></div>
+        </div>
+      </div>
+
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="depositsBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">⤵️</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">طلبات الإيداع المعلقة</span>
+          </span>
+          <span class="accordion-counter">
+            <div class="c-label">عدد الطلبات</div>
+            <div id="depositsCount" class="c-val">0</div>
+          </span>
+        </button>
+        <div id="depositsBody" class="accordion-body hidden">
+          <button id="refreshDepositsBtn" class="secondary" type="button">تحديث قائمة الإيداعات</button>
+          <div id="depositsActionMsg" class="msg hidden"></div>
+          <div id="depositsList"></div>
+        </div>
+      </div>
+
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="approvedBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">📄</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">سجل الطلبات المقبولة (إيداع + سحب)</span>
+          </span>
+          <span class="accordion-counter">
+            <div class="c-label">إجمالي السجلات</div>
+            <div id="approvedTotalCount" class="c-val">0</div>
+          </span>
+        </button>
+        <div id="approvedBody" class="accordion-body hidden">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">مجموع الإيداعات المقبولة</div>
+              <div id="totalDepositsSum" class="stat-value">0</div>
+              <div id="totalDepositsCount" class="stat-sub">0 طلب</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">مجموع السحوبات المقبولة</div>
+              <div id="totalWithdrawalsSum" class="stat-value">0</div>
+              <div id="totalWithdrawalsCount" class="stat-sub">0 طلب</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">الفرق (إيداع - سحب)</div>
+              <div id="netApprovedSum" class="stat-value">0</div>
+              <div class="stat-sub">من الطلبات المقبولة</div>
+            </div>
+          </div>
+          <button id="refreshApprovedBtn" class="secondary" type="button">تحديث السجل والمجاميع</button>
+          <div id="approvedList"></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <button id="logoutBtn" class="secondary" type="button">تسجيل الخروج</button>
+      </div>
+    </div>
+  </div>
+    <script>
+    const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
+
+    let accessToken = "";
+    let cachedTeamsData = [];
+    let onlyTeamsFilter = true;
+
+    document.querySelectorAll(".accordion-trigger").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.getAttribute("data-target");
+        const panel = document.getElementById(targetId);
+        if (panel) panel.classList.toggle("hidden");
+      });
+    });
+
+    function showMsg(el, text) {
+      el.textContent = text;
+      el.classList.remove("hidden");
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatNum(num) {
+      return Number(num || 0).toLocaleString("ar-DZ", { maximumFractionDigits: 2 });
+    }
+
+    function pickFirstValue(obj, keys) {
+      if (!obj || typeof obj !== "object") return "";
+      for (const k of keys) {
+        const v = obj[k];
+        if (v !== undefined && v !== null && String(v).trim() !== "") {
+          return String(v).trim();
+        }
+      }
+      return "";
+    }
+
+    function getRib(r) {
+      return pickFirstValue(r, [
+        "الحساب البنكي", "الحساب_البنكي", "rib", "rip", "bank_rib",
+        "account_number", "iban", "destination", "account", "wallet"
+      ]);
+    }
+
+    function getTxRef(r) {
+      const keys = [
+        "معرف المعاملة", "معرف_المعاملة", "transaction_id", "tx_ref", "tx_id",
+        "transaction_ref", "operation_code", "operation_number", "tx_number",
+        "deposit_ref", "reference", "order_code", "رقم_العملية", "رقم العملية"
+      ];
+      const direct = pickFirstValue(r, keys);
+      if (direct) return direct;
+
+      for (const box of [r.metadata, r.meta, r.details, r.extra]) {
+        let parsed = box;
+        if (typeof parsed === "string") {
+          try { parsed = JSON.parse(parsed); } catch { parsed = null; }
+        }
+        const nested = pickFirstValue(parsed, keys);
+        if (nested) return nested;
+      }
+      return "";
+    }
+
+    function getReceipt(r) {
+      return pickFirstValue(r, ["receipt_url", "اسم_الإيصال", "اسم الإيصال", "receipt_name", "receipt"]);
+    }
+
+    async function copyToClipboard(text, targetMsgEl, label = "القيمة") {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        if (targetMsgEl) showMsg(targetMsgEl, `تم نسخ ${label}.`);
+      } catch {
+        if (targetMsgEl) showMsg(targetMsgEl, "تعذر النسخ تلقائياً.");
+      }
+    }
+
+    async function sbFetch(path, options = {}) {
+      const headers = {
+        "apikey": SUPABASE_KEY,
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      };
+      if (accessToken) {
+        headers["Authorization"] = "Bearer " + accessToken;
+      }
+      const res = await fetch(SUPABASE_URL + path, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.msg || data.message || data.error_description || ("HTTP " + res.status));
+      }
+      return data;
+    }
+
+    async function loadBankRibs() {
+      const ribsMsg = document.getElementById("ribsMsg");
+      try {
+        const rows = await sbFetch(
+          "/rest/v1/site_settings?key=in.(rib_cih,rib_albarid_bank,rib_wafa_cash)&select=key,value"
+        );
+        const map = { rib_cih: "", rib_albarid_bank: "", rib_wafa_cash: "" };
+        if (Array.isArray(rows)) {
+          rows.forEach((r) => {
+            if (r && r.key in map) map[r.key] = String(r.value || "").trim();
+          });
+        }
+        document.getElementById("ribCihInput").value = map.rib_cih;
+        document.getElementById("ribBaridInput").value = map.rib_albarid_bank;
+        document.getElementById("ribWafaInput").value = map.rib_wafa_cash;
+      } catch (err) {
+        showMsg(ribsMsg, "تعذر جلب أرقام RIB: " + err.message);
+      }
+    }
+
+    async function saveBankRibs() {
+      const ribsMsg = document.getElementById("ribsMsg");
+      const saveBtn = document.getElementById("saveRibsBtn");
+      const cihVal = document.getElementById("ribCihInput").value.trim();
+      const baridVal = document.getElementById("ribBaridInput").value.trim();
+      const wafaVal = document.getElementById("ribWafaInput").value.trim();
+
+      saveBtn.disabled = true;
+      try {
+        showMsg(ribsMsg, "جاري حفظ أرقام RIB...");
+        const payload = [
+          { key: "rib_cih", value: cihVal },
+          { key: "rib_albarid_bank", value: baridVal },
+          { key: "rib_wafa_cash", value: wafaVal }
+        ];
+        await sbFetch("/rest/v1/site_settings?on_conflict=key", {
+          method: "POST",
+          headers: { "Prefer": "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify(payload)
+        });
+        showMsg(ribsMsg, "تم حفظ أرقام RIB للبنوك الثلاثة بنجاح في قاعدة البيانات.");
+      } catch (err) {
+        showMsg(ribsMsg, "تعذر حفظ أرقام RIB: " + err.message);
+      } finally {
+        saveBtn.disabled = false;
+      }
+    }
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const loginMsg = document.getElementById("loginMsg");
+      const loginBtn = document.getElementById("loginBtn");
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email || !password) {
+        showMsg(loginMsg, "أدخل البريد الإلكتروني وكلمة المرور.");
+        return;
+      }
+
+      loginBtn.disabled = true;
+      try {
+        showMsg(loginMsg, "جاري تسجيل الدخول...");
+        const data = await sbFetch("/auth/v1/token?grant_type=password", {
+          method: "POST",
+          body: JSON.stringify({ email, password })
+        });
+        accessToken = data.access_token;
+        document.getElementById("loginBox").classList.add("hidden");
+        document.getElementById("panelBox").classList.remove("hidden");
+        await Promise.all([
+          loadBankRibs(),
+          loadWithdrawals(),
+          loadDeposits(),
+          loadApprovedOrders(),
+          loadVipStats(),
+          loadTeamsAnalytics()
+        ]);
+      } catch (err) {
+        showMsg(loginMsg, "خطأ في الدخول: " + err.message);
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
+
+    function buildVipMiniTable(rows) {
+      const body = rows.map((r) => `
+        <tr>
+          <td class="vip-tier-badge">${escapeHtml(r.plan_code)}</td>
+          <td>${escapeHtml(formatNum(r.users_count))}</td>
+        </tr>
+      `).join("");
+      return `
+        <table class="vip-sub-table">
+          <thead>
+            <tr>
+              <th>الباقة</th>
+              <th>عدد المشتركين</th>
+            </tr>
+          </thead>
+          <tbody>${body}</tbody>
+        </table>
+      `;
+    }
+
+    async function loadVipStats() {
+      const wrap = document.getElementById("vipStatsTableWrap");
+      wrap.innerHTML = '<div class="msg">جاري تحميل إحصاءات الباقات...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/rpc/admin_vip_stats", {
+          method: "POST",
+          body: JSON.stringify({})
+        });
+        const arr = Array.isArray(rows) ? rows : [];
+
+        let totalUsers = 0, totalActive = 0, totalAmount = 0;
+        const byCode = {};
+        arr.forEach((r) => {
+          totalUsers += Number(r.users_count || 0);
+          totalActive += Number(r.active_count || 0);
+          totalAmount += Number(r.total_amount || 0);
+          const key = String(r.plan_code || "").toUpperCase().replace(/\s+/g, "");
+          byCode[key] = r;
+        });
+
+        document.getElementById("vipTotalUsers").textContent = formatNum(totalUsers);
+        document.getElementById("vipTotalActive").textContent = formatNum(totalActive);
+        document.getElementById("vipTotalAmount").textContent = formatNum(totalAmount);
+
+        const rightCodes = ["VIP1", "VIP2", "VIP3", "VIP4"];
+        const leftCodes = ["VIP5", "VIP6", "VIP7", "VIP8"];
+        const rightRows = rightCodes.map((c) => byCode[c] || { plan_code: c, users_count: 0 });
+        const leftRows = leftCodes.map((c) => byCode[c] || { plan_code: c, users_count: 0 });
+
+        wrap.innerHTML = `
+          <div class="vip-dual-grid">
+            ${buildVipMiniTable(rightRows)}
+            ${buildVipMiniTable(leftRows)}
+          </div>
+        `;
+      } catch (err) {
+        wrap.innerHTML = '<div class="msg">تعذر جلب إحصاءات الباقات: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    async function loadTeamsAnalytics() {
+      const list = document.getElementById("teamsList");
+      const summaryMsg = document.getElementById("teamsSummaryMsg");
+      const ownersCountEl = document.getElementById("teamsOwnersCount");
+      list.innerHTML = '<div class="msg">جاري تحليل الفرق والإيرادات والسحوبات...</div>';
+
+      try {
+        const [profilesRows, ordersRows] = await Promise.all([
+          sbFetch("/rest/v1/profiles?select=id,email,identifier,referral_code,referred_by,referral_balance&limit=2000"),
+          sbFetch("/rest/v1/orders?status=eq.completed&select=user_id,type,amount&limit=5000")
+        ]);
+
+        const profiles = Array.isArray(profilesRows) ? profilesRows : [];
+        const orders = Array.isArray(ordersRows) ? ordersRows : [];
+
+        const codeToId = {};
+        const idToProfile = {};
+        profiles.forEach((p) => {
+          idToProfile[p.id] = p;
+          const code = String(p.referral_code || "").trim().toUpperCase();
+          if (code) codeToId[code] = p.id;
+        });
+
+        const l1Children = {};
+        profiles.forEach((p) => {
+          const refRaw = String(p.referred_by || "").trim().toUpperCase();
+          if (!refRaw) return;
+          const inviterId = codeToId[refRaw] || (idToProfile[refRaw] ? refRaw : null);
+          if (!inviterId) return;
+          if (!l1Children[inviterId]) l1Children[inviterId] = [];
+          l1Children[inviterId].push(p.id);
+        });
+
+        const finByUser = {};
+        orders.forEach((o) => {
+          const uid = o.user_id;
+          if (!uid) return;
+          if (!finByUser[uid]) finByUser[uid] = { deposits: 0, withdrawals: 0 };
+          const amt = Number(o.amount || 0);
+          if (o.type === "deposit") finByUser[uid].deposits += amt;
+          else if (o.type === "withdraw") finByUser[uid].withdrawals += amt;
+        });
+
+        const enriched = profiles.map((p) => {
+          const uid = p.id;
+          const l1Ids = l1Children[uid] || [];
+          const l2Ids = l1Ids.flatMap((cid) => l1Children[cid] || []);
+          const l3Ids = l2Ids.flatMap((cid) => l1Children[cid] || []);
+
+          const l1Count = l1Ids.length;
+          const l2Count = l2Ids.length;
+          const l3Count = l3Ids.length;
+          const totalTeam = l1Count + l2Count + l3Count;
+
+          const fin = finByUser[uid] || { deposits: 0, withdrawals: 0 };
+          const profit = fin.deposits - fin.withdrawals;
+
+          return {
+            id: uid,
+            email: p.email || p.identifier || "غير متوفر",
+            referralCode: String(p.referral_code || "").trim().toUpperCase() || "-",
+            l1Count, l2Count, l3Count, totalTeam,
+            hasTeam: totalTeam > 0,
+            deposits: fin.deposits,
+            withdrawals: fin.withdrawals,
+            profit
+          };
+        });
+
+        enriched.sort((a, b) => b.totalTeam - a.totalTeam || b.profit - a.profit);
+        cachedTeamsData = enriched;
+
+        const ownersCount = enriched.filter((x) => x.hasTeam).length;
+        ownersCountEl.textContent = formatNum(ownersCount);
+
+        const totalDepositsAll = enriched.reduce((s, x) => s + x.deposits, 0);
+        const totalWithdrawalsAll = enriched.reduce((s, x) => s + x.withdrawals, 0);
+        const totalProfitAll = totalDepositsAll - totalWithdrawalsAll;
+
+        showMsg(
+          summaryMsg,
+          `إجمالي المستخدمين: ${profiles.length} | أصحاب فرق: ${ownersCount} | مجموع الإيرادات: ${formatNum(totalDepositsAll)} | مجموع السحوبات: ${formatNum(totalWithdrawalsAll)} | الفرق (الربح): ${formatNum(totalProfitAll)}`
+        );
+
+        renderTeamsList();
+      } catch (err) {
+        list.innerHTML = '<div class="msg">تعذر جلب إحصاءات الفرق: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    function renderTeamsList() {
+      const list = document.getElementById("teamsList");
+      const q = (document.getElementById("teamSearchInput").value || "").trim().toLowerCase();
+
+      const filtered = cachedTeamsData.filter((item) => {
+        if (onlyTeamsFilter && !item.hasTeam) return false;
+        if (!q) return true;
+        return (
+          item.email.toLowerCase().includes(q) ||
+          item.referralCode.toLowerCase().includes(q) ||
+          item.id.toLowerCase().includes(q)
+        );
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="msg">لا توجد نتائج مطابقة للعرض الحالي.</div>';
+        return;
+      }
+
+      list.innerHTML = "";
+      filtered.forEach((item) => {
+        const profitClass = item.profit >= 0 ? "profit-pos" : "profit-neg";
+        const div = document.createElement("div");
+        div.className = "row";
+        div.innerHTML = `
+          <div>
+            <span class="${item.hasTeam ? "badge-team" : "badge-ok"}">${item.hasTeam ? "لديه فريق" : "بدون فريق"}</span>
+            <strong>البريد:</strong> ${escapeHtml(item.email)}
+          </div>
+          <div><strong>الكود:</strong> <span class="highlight-rib">${escapeHtml(item.referralCode)}</span> | <strong>UUID:</strong> ${escapeHtml(item.id)}</div>
+          <div class="levels-grid">
+            <div class="level-pill">المستوى L1<strong>${formatNum(item.l1Count)}</strong></div>
+            <div class="level-pill">المستوى L2<strong>${formatNum(item.l2Count)}</strong></div>
+            <div class="level-pill">المستوى L3<strong>${formatNum(item.l3Count)}</strong></div>
+          </div>
+          <div class="fin-grid">
+            <div class="fin-pill">مجموع الإيرادات<strong>${formatNum(item.deposits)}</strong></div>
+            <div class="fin-pill">مجموع السحوبات<strong>${formatNum(item.withdrawals)}</strong></div>
+            <div class="fin-pill">الفرق (الربح)<strong class="${profitClass}">${formatNum(item.profit)}</strong></div>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    document.getElementById("teamSearchInput").addEventListener("input", renderTeamsList);
+    document.getElementById("toggleOnlyTeamsBtn").addEventListener("click", (e) => {
+      onlyTeamsFilter = !onlyTeamsFilter;
+      e.target.textContent = onlyTeamsFilter ? "عرض أصحاب الفرق فقط" : "عرض جميع المستخدمين";
+      renderTeamsList();
+    });
+    document.getElementById("refreshTeamsBtn").addEventListener("click", loadTeamsAnalytics);
+
+    document.getElementById("depositBtn").addEventListener("click", async () => {
+      const depositMsg = document.getElementById("depositMsg");
+      const depositBtn = document.getElementById("depositBtn");
+      const userInput = document.getElementById("userId").value.trim();
+      const amount = Number(document.getElementById("amount").value);
+
+      if (!userInput || !amount) {
+        showMsg(depositMsg, "أدخل البريد الإلكتروني (أو UUID) والمبلغ.");
+        return;
+      }
+
+      depositBtn.disabled = true;
+      try {
+        showMsg(depositMsg, "جاري إضافة الرصيد...");
+        const result = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", {
+          method: "POST",
+          body: JSON.stringify({ p_user_input: userInput, p_amount: amount })
+        });
+        showMsg(depositMsg, "تمت الإضافة بنجاح. الرصيد الجديد: " + JSON.stringify(result));
+      } catch (err) {
+        showMsg(depositMsg, "تعذر إضافة الرصيد: " + err.message);
+      } finally {
+        depositBtn.disabled = false;
+      }
+    });
+
+    async function loadProfilesMap(userIds) {
+      const uniqueIds = [...new Set(userIds.filter(Boolean))];
+      if (uniqueIds.length === 0) return {};
+      const quoted = uniqueIds.map((id) => `"${id}"`).join(",");
+      const rows = await sbFetch(`/rest/v1/profiles?id=in.(${encodeURIComponent(quoted)})&select=id,email,identifier`);
+      const map = {};
+      if (Array.isArray(rows)) {
+        rows.forEach((p) => { map[p.id] = p.email || p.identifier || ""; });
+      }
+      return map;
+    }
+
+    function appendCopyField(parent, label, value, cls, msgEl) {
+      const wrap = document.createElement("div");
+      wrap.appendChild(document.createElement("strong")).textContent = label + ": ";
+      const inline = document.createElement("span");
+      inline.className = "inline-copy-wrap";
+      const valSpan = document.createElement("span");
+      valSpan.className = cls;
+      valSpan.textContent = value || "غير مسجّل في الطلب";
+      inline.appendChild(valSpan);
+      if (value) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "copy-mini";
+        btn.textContent = "نسخ";
+        btn.addEventListener("click", () => copyToClipboard(value, msgEl, label));
+        inline.appendChild(btn);
+      }
+      wrap.appendChild(inline);
+      parent.appendChild(wrap);
+    }
+
+    async function loadWithdrawals() {
+      const list = document.getElementById("withdrawalsList");
+      const countEl = document.getElementById("withdrawalsCount");
+      const msgEl = document.getElementById("withdrawalsActionMsg");
+      list.innerHTML = '<div class="msg">جاري التحميل...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/orders?type=eq.withdraw&status=eq.pending&order=created_at.desc");
+        const arr = Array.isArray(rows) ? rows : [];
+        countEl.textContent = formatNum(arr.length);
+        if (arr.length === 0) {
+          list.innerHTML = '<div class="msg">لا توجد طلبات سحب معلّقة.</div>';
+          return;
+        }
+        const emailMap = await loadProfilesMap(arr.map((r) => r.user_id)).catch(() => ({}));
+        list.innerHTML = "";
+        arr.forEach((r) => {
+          const email = emailMap[r.user_id] || "غير متوفر";
+          const ribVal = getRib(r);
+          const txRefVal = getTxRef(r);
+          const amountNum = Number(r.amount || 0);
+
+          const div = document.createElement("div");
+          div.className = "row";
+          div.innerHTML = `
+            <div><strong>البريد:</strong> ${escapeHtml(email)}</div>
+            <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
+            <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
+            <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+          `;
+          appendCopyField(div, "الحساب البنكي / RIB", ribVal, "highlight-rib", msgEl);
+          appendCopyField(div, "رقم العملية", txRefVal, "highlight-tx", msgEl);
+
+          const actions = document.createElement("div");
+          actions.className = "row-actions";
+          const okBtn = document.createElement("button");
+          okBtn.className = "approve";
+          okBtn.type = "button";
+          okBtn.textContent = "قبول وخصم الرصيد";
+
+          const noBtn = document.createElement("button");
+          noBtn.className = "reject";
+          noBtn.type = "button";
+          noBtn.textContent = "رفض";
+
+          const setBusy = (b) => { okBtn.disabled = b; noBtn.disabled = b; };
+          okBtn.addEventListener("click", () => decideWithdraw(r.id, email, r.user_id || "", amountNum, "completed", setBusy));
+          noBtn.addEventListener("click", () => decideWithdraw(r.id, email, r.user_id || "", amountNum, "rejected", setBusy));
+
+          actions.append(okBtn, noBtn);
+          div.appendChild(actions);
+          list.appendChild(div);
+        });
+      } catch (err) {
+        list.innerHTML = '<div class="msg">خطأ في جلب السحوبات: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    async function decideWithdraw(orderId, email, userId, amount, status, setBusy) {
+      const msgEl = document.getElementById("withdrawalsActionMsg");
+      setBusy(true);
+      try {
+        showMsg(msgEl, "جاري تحديث طلب السحب...");
+        if (status === "rejected") {
+          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+            method: "PATCH",
+            headers: { "Prefer": "return=representation" },
+            body: JSON.stringify({ status: "rejected" })
+          });
+          showMsg(msgEl, "تم رفض طلب السحب " + orderId);
+          await loadWithdrawals();
+          return;
+        }
+        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+          method: "PATCH",
+          headers: { "Prefer": "return=representation" },
+          body: JSON.stringify({ status: "completed" })
+        });
+        if (!Array.isArray(updated) || updated.length === 0) {
+          showMsg(msgEl, "تمت معالجة طلب السحب مسبقاً أو لم يعد معلّقاً.");
+          await Promise.all([loadWithdrawals(), loadApprovedOrders(), loadTeamsAnalytics()]);
+          return;
+        }
+        const targetUser = (email && email !== "غير متوفر") ? email : userId;
+        try {
+          const rpcResult = await sbFetch("/rest/v1/rpc/admin_deduct_balance_smart", {
+            method: "POST",
+            body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
+          });
+          showMsg(msgEl, "تم قبول السحب وخصم الرصيد بنجاح: " + JSON.stringify(rpcResult));
+        } catch (rpcErr) {
+          showMsg(msgEl, "تم قبول السحب وتحديث حالته إلى completed، لكن تعذر خصم الرصيد تلقائياً (" + rpcErr.message + ").");
+        }
+        await Promise.all([loadWithdrawals(), loadApprovedOrders(), loadTeamsAnalytics()]);
+      } catch (err) {
+        showMsg(msgEl, "تعذر تحديث طلب السحب: " + err.message);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function loadDeposits() {
+      const list = document.getElementById("depositsList");
+      const countEl = document.getElementById("depositsCount");
+      const msgEl = document.getElementById("depositsActionMsg");
+      list.innerHTML = '<div class="msg">جاري التحميل...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/orders?type=eq.deposit&status=eq.pending&order=created_at.desc");
+        const arr = Array.isArray(rows) ? rows : [];
+        countEl.textContent = formatNum(arr.length);
+        if (arr.length === 0) {
+          list.innerHTML = '<div class="msg">لا توجد طلبات إيداع معلّقة.</div>';
+          return;
+        }
+        const emailMap = await loadProfilesMap(arr.map((r) => r.user_id)).catch(() => ({}));
+        list.innerHTML = "";
+        arr.forEach((r) => {
+          const email = emailMap[r.user_id] || "غير متوفر";
+          const ribVal = getRib(r);
+          const txRefVal = getTxRef(r);
+          const receiptVal = getReceipt(r);
+          const amountNum = Number(r.amount || 0);
+
+          const div = document.createElement("div");
+          div.className = "row";
+          div.innerHTML = `
+            <div><strong>البريد:</strong> ${escapeHtml(email)}</div>
+            <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
+            <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
+            <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+          `;
+          appendCopyField(div, "الحساب البنكي / RIB", ribVal, "highlight-rib", msgEl);
+          appendCopyField(div, "رقم العملية", txRefVal, "highlight-tx", msgEl);
+
+          if (receiptVal) {
+            const recDiv = document.createElement("div");
+            if (/^https?:\/\//i.test(receiptVal)) {
+              recDiv.innerHTML = '<strong>الوصل:</strong> ';
+              const a = document.createElement("a");
+              a.className = "receipt-link";
+              a.href = receiptVal;
+              a.target = "_blank";
+              a.rel = "noopener";
+              a.textContent = "فتح صورة الوصل";
+              recDiv.appendChild(a);
+            } else {
+              recDiv.innerHTML = '<strong>اسم الوصل:</strong> ';
+              recDiv.appendChild(document.createTextNode(receiptVal));
+            }
+            div.appendChild(recDiv);
+          }
+
+          const actions = document.createElement("div");
+          actions.className = "row-actions";
+          const okBtn = document.createElement("button");
+          okBtn.className = "approve";
+          okBtn.type = "button";
+          okBtn.textContent = "قبول وإضافة الرصيد";
+
+          const noBtn = document.createElement("button");
+          noBtn.className = "reject";
+          noBtn.type = "button";
+          noBtn.textContent = "رفض";
+
+          const setBusy = (b) => { okBtn.disabled = b; noBtn.disabled = b; };
+          okBtn.addEventListener("click", () => decideDeposit(r.id, email, r.user_id || "", amountNum, "completed", setBusy));
+          noBtn.addEventListener("click", () => decideDeposit(r.id, email, r.user_id || "", amountNum, "rejected", setBusy));
+
+          actions.append(okBtn, noBtn);
+          div.appendChild(actions);
+          list.appendChild(div);
+        });
+      } catch (err) {
+        list.innerHTML = '<div class="msg">خطأ في جلب الإيداعات: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    async function decideDeposit(orderId, email, userId, amount, status, setBusy) {
+      const msgEl = document.getElementById("depositsActionMsg");
+      setBusy(true);
+      try {
+        showMsg(msgEl, "جاري تحديث طلب الإيداع...");
+        if (status === "rejected") {
+          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+            method: "PATCH",
+            headers: { "Prefer": "return=representation" },
+            body: JSON.stringify({ status: "rejected" })
+          });
+          showMsg(msgEl, "تم رفض طلب الإيداع " + orderId);
+          await loadDeposits();
+          return;
+        }
+        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+          method: "PATCH",
+          headers: { "Prefer": "return=representation" },
+          body: JSON.stringify({ status: "completed" })
+        });
+        if (!Array.isArray(updated) || updated.length === 0) {
+          showMsg(msgEl, "تمت معالجة هذا الطلب مسبقاً أو لم يعد معلّقاً.");
+          await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]);
+          return;
+        }
+        const targetUser = (email && email !== "غير متوفر") ? email : userId;
+        const rpcResult = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", {
+          method: "POST",
+          body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
+        });
+        showMsg(msgEl, "تم قبول الإيداع وإضافة الرصيد بنجاح: " + JSON.stringify(rpcResult));
+        await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]);
+      } catch (err) {
+        showMsg(msgEl, "تعذر إتمام العملية: " + err.message);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function loadApprovedOrders() {
+      const list = document.getElementById("approvedList");
+      const totalCountEl = document.getElementById("approvedTotalCount");
+      list.innerHTML = '<div class="msg">جاري التحميل...</div>';
+      try {
+        const rows = await sbFetch("/rest/v1/orders?status=eq.completed&order=created_at.desc&limit=500");
+        const arr = Array.isArray(rows) ? rows : [];
+        totalCountEl.textContent = formatNum(arr.length);
+
+        let depSum = 0, depCount = 0, witSum = 0, witCount = 0;
+        arr.forEach((r) => {
+          const amt = Number(r.amount || 0);
+          if (r.type === "deposit") { depSum += amt; depCount += 1; }
+          else if (r.type === "withdraw") { witSum += amt; witCount += 1; }
+        });
+
+        document.getElementById("totalDepositsSum").textContent = formatNum(depSum);
+        document.getElementById("totalDepositsCount").textContent = depCount + " طلب";
+        document.getElementById("totalWithdrawalsSum").textContent = formatNum(witSum);
+        document.getElementById("totalWithdrawalsCount").textContent = witCount + " طلب";
+        document.getElementById("netApprovedSum").textContent = formatNum(depSum - witSum);
+
+        if (arr.length === 0) {
+          list.innerHTML = '<div class="msg">لا توجد طلبات مقبولة حتى الآن.</div>';
+          return;
+        }
+        const emailMap = await loadProfilesMap(arr.map((r) => r.user_id)).catch(() => ({}));
+        list.innerHTML = "";
+        arr.forEach((r) => {
+          const email = emailMap[r.user_id] || "غير متوفر";
+          const ribVal = getRib(r);
+          const txRefVal = getTxRef(r);
+          const typeLabel = r.type === "deposit" ? "إيداع" : (r.type === "withdraw" ? "سحب" : (r.type || "غير محدد"));
+          const dateText = r.created_at ? new Date(r.created_at).toLocaleString("ar-DZ") : "";
+          const div = document.createElement("div");
+          div.className = "row";
+          div.innerHTML = `
+            <div><span class="badge-ok">مقبول</span> <strong>النوع:</strong> ${escapeHtml(typeLabel)}</div>
+            <div><strong>البريد:</strong> ${escapeHtml(email)}</div>
+            <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
+            <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
+            <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
+            ${dateText ? `<div><strong>التاريخ:</strong> ${escapeHtml(dateText)}</div>` : ""}
+          `;
+          list.appendChild(div);
+        });
+      } catch (err) {
+        list.innerHTML = '<div class="msg">خطأ في جلب السجل: ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    document.getElementById("saveRibsBtn").addEventListener("click", saveBankRibs);
+    document.getElementById("refreshRibsBtn").addEventListener("click", loadBankRibs);
+    document.getElementById("refreshVipStatsBtn").addEventListener("click", loadVipStats);
+    document.getElementById("refreshBtn").addEventListener("click", loadWithdrawals);
+    document.getElementById("refreshDepositsBtn").addEventListener("click", loadDeposits);
+    document.getElementById("refreshApprovedBtn").addEventListener("click", loadApprovedOrders);
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      accessToken = "";
+      document.getElementById("panelBox").classList.add("hidden");
+      document.getElementById("loginBox").classList.remove("hidden");
+    });
+  </script>
+</body>
+</html>
