@@ -32,7 +32,7 @@
       min-height: 100vh;
     }
 
-    .container { max-width: 780px; margin: 0 auto; }
+    .container { max-width: 820px; margin: 0 auto; }
 
     .box {
       background: linear-gradient(180deg, #16161c 0%, #0e0e12 100%);
@@ -283,6 +283,44 @@
     .team-toolbar input { flex: 1; min-width: 200px; margin-top: 0; }
     .team-toolbar button { width: auto; margin-top: 0; padding: 11px 14px; font-size: 13px; }
 
+    .owner-lookup-card {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 14px;
+      background: #101016;
+      border: 1px solid var(--border-gold);
+    }
+    .owner-lookup-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      margin-bottom: 8px;
+    }
+    .vip-matrix-wrap {
+      overflow-x: auto;
+      margin-top: 10px;
+    }
+    .vip-matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #0b0b0f;
+      border: 1px solid rgba(245, 196, 67, 0.28);
+      border-radius: 10px;
+      font-size: 12px;
+    }
+    .vip-matrix-table th,
+    .vip-matrix-table td {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 8px 6px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .vip-matrix-table th {
+      background: rgba(245, 196, 67, 0.14);
+      color: var(--gold-bright);
+      font-weight: 800;
+    }
+
     .levels-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -373,7 +411,7 @@
           <span class="accordion-right">
             <span class="accordion-icon">👥</span>
             <span class="accordion-divider"></span>
-            <span class="accordion-title">إحصاءات الفرق والمستخدمين (L1 / L2 / L3 + الربح)</span>
+            <span class="accordion-title">إحصاءات الفرق والمستخدمين (L1 / L2 / L3 + VIP 1–8)</span>
           </span>
           <span class="accordion-counter">
             <div class="c-label">أصحاب فرق</div>
@@ -381,6 +419,15 @@
           </span>
         </button>
         <div id="teamsBody" class="accordion-body hidden">
+          <div class="owner-lookup-card">
+            <div class="owner-lookup-title">🔎 فحص فريق صاحب الحساب بالإيميل (L1 / L2 / L3 وتوزيع VIP 1–8)</div>
+            <div class="team-toolbar" style="margin-top: 0;">
+              <input id="ownerEmailInput" type="email" dir="ltr" placeholder="أدخل إيميل صاحب الفريق (مثال: leader@example.com)" />
+              <button id="lookupOwnerBtn" type="button">عرض تقرير الفريق</button>
+            </div>
+            <div id="ownerReportWrap"></div>
+          </div>
+
           <div class="team-toolbar">
             <input id="teamSearchInput" type="text" placeholder="بحث بالبريد، الكود، أو UUID..." />
             <button id="toggleOnlyTeamsBtn" class="secondary" type="button">عرض أصحاب الفرق فقط</button>
@@ -515,6 +562,7 @@
     let accessToken = "";
     let cachedTeamsData = [];
     let onlyTeamsFilter = true;
+    let lastSelectedOwnerEmail = "";
 
     document.querySelectorAll(".accordion-trigger").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -539,6 +587,13 @@
 
     function formatNum(num) {
       return Number(num || 0).toLocaleString("ar-DZ", { maximumFractionDigits: 2 });
+    }
+
+    function extractVipTier(raw) {
+      if (raw === null || raw === undefined) return 0;
+      const str = String(raw).toUpperCase().trim();
+      const match = str.match(/(?:VIP[\s_-]*)?([1-8])\b/) || str.match(/([1-8])/);
+      return match ? Number(match[1]) : 0;
     }
 
     function getRib(r) {
@@ -591,6 +646,15 @@
         throw new Error(data.msg || data.message || data.error_description || ("HTTP " + res.status));
       }
       return data;
+    }
+
+    async function safeFetchList(path) {
+      try {
+        const res = await sbFetch(path);
+        return Array.isArray(res) ? res : [];
+      } catch {
+        return [];
+      }
     }
 
     async function loadBankRibs() {
@@ -733,28 +797,55 @@
       const list = document.getElementById("teamsList");
       const summaryMsg = document.getElementById("teamsSummaryMsg");
       const ownersCountEl = document.getElementById("teamsOwnersCount");
-      list.innerHTML = '<div class="msg">جاري تحليل الفرق والإيرادات والسحوبات...</div>';
+      list.innerHTML = '<div class="msg">جاري تحليل الفرق وباقات VIP والإيرادات والسحوبات...</div>';
 
       try {
-        const [profilesRows, ordersRows] = await Promise.all([
-          sbFetch("/rest/v1/profiles?select=id,email,identifier,referral_code,referred_by,referral_balance&limit=2000"),
-          sbFetch("/rest/v1/orders?status=eq.completed&select=user_id,type,amount&limit=5000")
+        const [profilesRows, ordersRows, vipSubsRows, activePkgsRows] = await Promise.all([
+          sbFetch("/rest/v1/profiles?select=*&limit=3000"),
+          sbFetch("/rest/v1/orders?status=eq.completed&select=user_id,type,amount&limit=6000"),
+          safeFetchList("/rest/v1/vip_subscriptions?select=*&limit=5000"),
+          safeFetchList("/rest/v1/active_packages?select=*&limit=5000")
         ]);
 
         const profiles = Array.isArray(profilesRows) ? profilesRows : [];
         const orders = Array.isArray(ordersRows) ? ordersRows : [];
 
+        const vipTierByUser = {};
+        const applyVipRecords = (records) => {
+          records.forEach((rec) => {
+            const uid = rec.user_id || rec.profile_id || rec.id;
+            if (!uid) return;
+            const rawLevel =
+              rec.vip_level ??
+              rec.tier ??
+              rec.plan_code ??
+              rec.plan_name ??
+              rec.package_name ??
+              rec.level ??
+              rec.status ??
+              "";
+            const tier = extractVipTier(rawLevel);
+            if (tier > 0) {
+              vipTierByUser[uid] = Math.max(vipTierByUser[uid] || 0, tier);
+            }
+          });
+        };
+        applyVipRecords(vipSubsRows);
+        applyVipRecords(activePkgsRows);
+
         const codeToId = {};
         const idToProfile = {};
         profiles.forEach((p) => {
           idToProfile[p.id] = p;
-          const code = String(p.referral_code || "").trim().toUpperCase();
+          const code = String(p.referral_code || p.invite_code || "").trim().toUpperCase();
           if (code) codeToId[code] = p.id;
+          const pTier = extractVipTier(p.vip_level ?? p.vip_tier ?? p.tier ?? "");
+          if (pTier > 0) vipTierByUser[p.id] = Math.max(vipTierByUser[p.id] || 0, pTier);
         });
 
         const l1Children = {};
         profiles.forEach((p) => {
-          const refRaw = String(p.referred_by || "").trim().toUpperCase();
+          const refRaw = String(p.referred_by || p.invited_by || "").trim().toUpperCase();
           if (!refRaw) return;
           const inviterId = codeToId[refRaw] || (idToProfile[refRaw] ? refRaw : null);
           if (!inviterId) return;
@@ -772,6 +863,15 @@
           else if (o.type === "withdraw") finByUser[uid].withdrawals += amt;
         });
 
+        const buildLevelVipBreakdown = (ids) => {
+          const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 0: 0 };
+          ids.forEach((uid) => {
+            const t = vipTierByUser[uid] || 0;
+            counts[t] = (counts[t] || 0) + 1;
+          });
+          return counts;
+        };
+
         const enriched = profiles.map((p) => {
           const uid = p.id;
           const l1Ids = l1Children[uid] || [];
@@ -788,13 +888,19 @@
 
           return {
             id: uid,
-            email: p.email || p.identifier || "غير متوفر",
-            referralCode: String(p.referral_code || "").trim().toUpperCase() || "-",
+            email: String(p.email || p.identifier || "غير متوفر").trim(),
+            referralCode: String(p.referral_code || p.invite_code || "").trim().toUpperCase() || "-",
+            vipTier: vipTierByUser[uid] || 0,
             l1Count,
             l2Count,
             l3Count,
             totalTeam,
             hasTeam: totalTeam > 0,
+            vipByLevel: {
+              L1: buildLevelVipBreakdown(l1Ids),
+              L2: buildLevelVipBreakdown(l2Ids),
+              L3: buildLevelVipBreakdown(l3Ids)
+            },
             deposits: fin.deposits,
             withdrawals: fin.withdrawals,
             profit
@@ -817,9 +923,96 @@
         );
 
         renderTeamsList();
+        if (lastSelectedOwnerEmail) {
+          renderOwnerReport(lastSelectedOwnerEmail, false);
+        }
       } catch (err) {
         list.innerHTML = '<div class="msg">تعذر جلب إحصاءات الفرق: ' + escapeHtml(err.message) + '</div>';
       }
+    }
+
+    function renderOwnerReport(emailInput, showAlertIfMissing = true) {
+      const wrap = document.getElementById("ownerReportWrap");
+      const target = String(emailInput || "").trim().toLowerCase();
+      if (!target) {
+        if (showAlertIfMissing) {
+          wrap.innerHTML = '<div class="msg">أدخل البريد الإلكتروني لصاحب الفريق أولاً.</div>';
+        }
+        return;
+      }
+      lastSelectedOwnerEmail = target;
+
+      const owner = cachedTeamsData.find((u) => u.email.toLowerCase() === target);
+      if (!owner) {
+        wrap.innerHTML = `<div class="msg">لم يتم العثور على حساب مرتبط بالإيميل: ${escapeHtml(emailInput)}</div>`;
+        return;
+      }
+
+      const levels = ["L1", "L2", "L3"];
+      const vipCols = [1, 2, 3, 4, 5, 6, 7, 8];
+
+      const rowsHtml = levels.map((lvl) => {
+        const b = owner.vipByLevel[lvl] || {};
+        const lvlCount = lvl === "L1" ? owner.l1Count : (lvl === "L2" ? owner.l2Count : owner.l3Count);
+        const cells = vipCols.map((v) => `<td>${formatNum(b[v] || 0)}</td>`).join("");
+        return `
+          <tr>
+            <td class="vip-tier-badge">${lvl}</td>
+            <td><strong>${formatNum(lvlCount)}</strong></td>
+            ${cells}
+            <td>${formatNum(b[0] || 0)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const vipTotals = vipCols.map((v) =>
+        levels.reduce((sum, lvl) => sum + Number((owner.vipByLevel[lvl] && owner.vipByLevel[lvl][v]) || 0), 0)
+      );
+      const noVipTotal = levels.reduce((sum, lvl) => sum + Number((owner.vipByLevel[lvl] && owner.vipByLevel[lvl][0]) || 0), 0);
+
+      wrap.innerHTML = `
+        <div class="row" style="margin-top:10px;">
+          <div>
+            <span class="badge-team">تقرير صاحب الفريق</span>
+            <strong>البريد:</strong> ${escapeHtml(owner.email)} |
+            <strong>الكود:</strong> <span class="highlight-rib">${escapeHtml(owner.referralCode)}</span> |
+            <strong>باقته:</strong> ${owner.vipTier > 0 ? `VIP ${owner.vipTier}` : "بدون VIP"}
+          </div>
+          <div class="levels-grid">
+            <div class="level-pill">مسجلون L1<strong>${formatNum(owner.l1Count)}</strong></div>
+            <div class="level-pill">مسجلون L2<strong>${formatNum(owner.l2Count)}</strong></div>
+            <div class="level-pill">مسجلون L3<strong>${formatNum(owner.l3Count)}</strong></div>
+          </div>
+          <div class="vip-matrix-wrap">
+            <table class="vip-matrix-table">
+              <thead>
+                <tr>
+                  <th>المستوى</th>
+                  <th>العدد</th>
+                  <th>VIP 1</th>
+                  <th>VIP 2</th>
+                  <th>VIP 3</th>
+                  <th>VIP 4</th>
+                  <th>VIP 5</th>
+                  <th>VIP 6</th>
+                  <th>VIP 7</th>
+                  <th>VIP 8</th>
+                  <th>بدون VIP</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+                <tr>
+                  <td class="vip-tier-badge">المجموع</td>
+                  <td><strong>${formatNum(owner.totalTeam)}</strong></td>
+                  ${vipTotals.map((t) => `<td><strong>${formatNum(t)}</strong></td>`).join("")}
+                  <td><strong>${formatNum(noVipTotal)}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
     }
 
     function renderTeamsList() {
@@ -867,6 +1060,14 @@
       });
     }
 
+    document.getElementById("lookupOwnerBtn").addEventListener("click", () => {
+      renderOwnerReport(document.getElementById("ownerEmailInput").value, true);
+    });
+    document.getElementById("ownerEmailInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        renderOwnerReport(document.getElementById("ownerEmailInput").value, true);
+      }
+    });
     document.getElementById("teamSearchInput").addEventListener("input", renderTeamsList);
     document.getElementById("toggleOnlyTeamsBtn").addEventListener("click", (e) => {
       onlyTeamsFilter = !onlyTeamsFilter;
