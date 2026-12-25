@@ -46,7 +46,6 @@
         window.__BST_WITHDRAW_RIBS__ = WITHDRAW_RIB_MAP;
 
         let selectedDepositBank = "cih";
-        let selectedWithdrawBank = "cih";
         let selectedWithdrawKey = WITHDRAW_BANKS[0].key;
         let forcedMode = "";
 
@@ -74,6 +73,7 @@
         let lastPurchaseAt = 0;
         let activeRequestSeq = 0;
         let lastDepSig = "";
+        let witMountTimer = null;
         let cachedUserRefCode = "";
         let cachedTeamCount = null;
         let cachedReferralBalance = null;
@@ -180,6 +180,22 @@
           `;
         }
 
+        function safeRenderWithdrawBox() {
+          const box = document.getElementById("bst-withdraw-banks-box");
+          if (!box) return;
+          const sig =
+            selectedWithdrawKey +
+            "|" +
+            (WITHDRAW_RIB_MAP.baridimob || "") +
+            "|" +
+            (WITHDRAW_RIB_MAP.bank_b || "") +
+            "|" +
+            (WITHDRAW_RIB_MAP.bank_c || "");
+          if (box.dataset.bstWitSig === sig && box.children.length > 0) return;
+          box.dataset.bstWitSig = sig;
+          renderWithdrawSimpleBox();
+        }
+
         function openWithdrawRibModal(bankKey) {
           const bank = WITHDRAW_BANKS.find((b) => b.key === bankKey) || WITHDRAW_BANKS[0];
           const old = document.getElementById("bst-withdraw-rib-modal");
@@ -218,11 +234,10 @@
               return;
             }
             selectedWithdrawKey = bank.key;
-            selectedWithdrawBank = bank.key;
             WITHDRAW_RIB_MAP[bank.key] = val;
             saveWithdrawRibs();
             applyWithdrawRibToForm(val, bank.label);
-            renderWithdrawSimpleBox();
+            safeRenderWithdrawBox();
             close();
           });
         }
@@ -339,7 +354,7 @@
                 box = document.createElement("div");
                 box.id = "bst-withdraw-banks-box";
                 box.style.cssText = "margin:8px 0 12px;";
-                withdrawAnchor.prepend(box);
+                withdrawAnchor.parentElement.insertBefore(box, withdrawAnchor);
               }
             }
             if (box && !box.dataset.bstWithdrawBound) {
@@ -350,7 +365,7 @@
                 openWithdrawRibModal(btn.getAttribute("data-withdraw-bank"));
               });
             }
-            renderWithdrawSimpleBox();
+            safeRenderWithdrawBox();
             return;
           }
 
@@ -944,7 +959,7 @@
                   if (!ripReplacing && latestRip) replaceRipInDom(latestRip);
                   mountBankSections();
                   mountReferralCard();
-                }, 180);
+                }, 250);
               });
               ripObserver.observe(document.body, { childList: true, subtree: true });
             }
@@ -1283,15 +1298,20 @@
               const txt = (el.textContent || "").trim();
               if (txt.includes("سحب الأموال")) {
                 forcedMode = "withdraw";
-                setTimeout(mountBankSections, 60);
+                clearTimeout(witMountTimer);
+                witMountTimer = setTimeout(mountBankSections, 180);
               } else if (txt === "الإيداع" || txt.includes("الإيداع")) {
                 forcedMode = "deposit";
-                setTimeout(mountBankSections, 60);
+                clearTimeout(witMountTimer);
+                witMountTimer = setTimeout(mountBankSections, 180);
               }
             }
 
             const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-            if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal, #bst-withdraw-rib-modal, #bst-team-card")) {
+            if (
+              btn &&
+              !btn.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal, #bst-withdraw-rib-modal, #bst-team-card")
+            ) {
               const btnText = (btn.textContent || "").trim();
               const isVipActivate =
                 /^تفعيل(\s|$)/i.test(btnText) &&
@@ -1314,19 +1334,46 @@
               window.scrollTo({ top: 0, behavior: "instant" });
               syncRip();
             }
-            setTimeout(() => {
+            clearTimeout(witMountTimer);
+            witMountTimer = setTimeout(() => {
               mountBankSections();
               mountStatsOnce();
               mountReferralCard();
-            }, 220);
+            }, 300);
           },
           true
         );
 
-        window.addEventListener("DOMContentLoaded", () => {
-          runInit();
-          setTimeout(mountStatsOnce, 1200);
+        const observer = new MutationObserver((mutations) => {
+          if (ripReplacing) return;
+          const onlyOurs = mutations.every((m) => {
+            const target = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
+            return (
+              target &&
+              target.closest &&
+              target.closest(
+                "#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-withdraw-rib-modal, #bst-bank-info-modal, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card"
+              )
+            );
+          });
+          if (onlyOurs) return;
+          clearTimeout(witMountTimer);
+          witMountTimer = setTimeout(mountBankSections, 250);
         });
+
+        const start = () => {
+          runInit();
+          if (document.body) {
+            observer.observe(document.body, { childList: true, subtree: true });
+          }
+          setTimeout(mountStatsOnce, 1200);
+        };
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", start);
+        } else {
+          start();
+        }
         setTimeout(runInit, 1500);
       })();
     </script>
