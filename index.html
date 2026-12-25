@@ -125,7 +125,8 @@
             `;
           }).join("");
         }
-                function renderSelectedPaymentBox(mode) {
+
+        function renderSelectedPaymentBox(mode) {
           const activeKey = mode === "withdraw" ? selectedWithdrawBank : selectedDepositBank;
           const bank = BANKS.find((b) => b.key === activeKey) || BANKS[0];
           const title = mode === "withdraw"
@@ -143,8 +144,7 @@
             </div>
           `;
         }
-
-        function fillDepositFormBank(bankObj) {
+                function fillDepositFormBank(bankObj) {
           if (!bankObj) return;
           const inputs = Array.from(document.querySelectorAll("input, textarea"));
           inputs.forEach((inp) => {
@@ -303,7 +303,8 @@
             }
           });
         }
-                let lastDepSig = "";
+
+        let lastDepSig = "";
         let lastWitSig = "";
         function syncBankUiInDom() {
           const depBox = document.getElementById("bst-deposit-banks-box");
@@ -325,8 +326,7 @@
             }
           }
         }
-
-        function findDepositTopAnchor() {
+                function findDepositTopAnchor() {
           const candidates = Array.from(document.querySelectorAll("div, section, article, form"));
           const depositHeading = candidates.find((el) => {
             const txt = (el.textContent || "").trim();
@@ -424,17 +424,22 @@
         function captureInviteCode() {
           try {
             const params = new URLSearchParams(window.location.search);
-            const code = (params.get("invite") || params.get("ref") || "").trim();
+            let code = (params.get("invite") || params.get("ref") || "").trim();
+            if (!code && window.location.hash) {
+              const hashMatch = window.location.hash.match(/[?&](?:invite|ref)=([0-9A-Za-z_-]+)/);
+              if (hashMatch && hashMatch[1]) code = hashMatch[1];
+            }
+            if (!code) {
+              const match = window.location.href.match(/[?&](?:invite|ref)=([0-9A-Za-z_-]+)/);
+              if (match && match[1]) code = match[1];
+            }
             if (code) {
-              localStorage.setItem(REF_STORAGE_KEY, code);
-              return code;
+              const clean = code.toUpperCase();
+              localStorage.setItem(REF_STORAGE_KEY, clean);
+              return clean;
             }
-            const match = window.location.href.match(/[?&](?:invite|ref)=([0-9A-Za-z_-]+)/);
-            if (match && match[1]) {
-              localStorage.setItem(REF_STORAGE_KEY, match[1]);
-              return match[1];
-            }
-            return localStorage.getItem(REF_STORAGE_KEY) || null;
+            const stored = localStorage.getItem(REF_STORAGE_KEY);
+            return stored ? stored.trim().toUpperCase() : null;
           } catch (_) {
             return null;
           }
@@ -475,6 +480,13 @@
           return "";
         }
 
+        function buildInviteUrl(code) {
+          if (!code) return "";
+          const basePath = window.location.pathname.replace(/\/register\/?$/i, "/");
+          const normalizedPath = basePath.endsWith("/") ? basePath : `${basePath}/`;
+          return `${window.location.origin}${normalizedPath}?invite=${encodeURIComponent(code)}`;
+        }
+
         function syncPageInviteDom(code, inviteLink) {
           if (!code || !inviteLink) return;
           const labels = Array.from(document.querySelectorAll("div, span, p, label"));
@@ -509,7 +521,14 @@
                 }
               }
 
+              const existingCopyBtns = Array.from(box.querySelectorAll("button")).filter(
+                (b) => (b.textContent || "").trim() === "نسخ" || (b.textContent || "").trim() === "تم النسخ"
+              );
               let copyBtn = box.querySelector("#bst-invite-link-copy-btn");
+              existingCopyBtns.forEach((b) => {
+                if (b !== copyBtn) b.remove();
+              });
+
               if (!copyBtn) {
                 box.style.display = "flex";
                 box.style.alignItems = "center";
@@ -531,12 +550,7 @@
             }
           });
         }
-                function buildInviteUrl(code) {
-          if (!code) return "";
-          return `${window.location.origin}/register?invite=${encodeURIComponent(code)}`;
-        }
-
-        function fallbackRefCodeFromUserId(userId) {
+                function fallbackRefCodeFromUserId(userId) {
           return String(userId || "").replace(/[^0-9A-Za-z]/g, "").slice(0, 8).toUpperCase();
         }
 
@@ -723,7 +737,8 @@
           const copyCodeBtn = document.getElementById("bst-copy-code-btn");
           if (copyCodeBtn) copyCodeBtn.onclick = function () { copyText(code, this); };
         }
-                const origFetch = window.fetch.bind(window);
+
+        const origFetch = window.fetch.bind(window);
         window.fetch = async function (input, init) {
           try {
             const url = typeof input === "string" ? input : input?.url || "";
@@ -859,8 +874,7 @@
             displayObserver.observe(document.body, { childList: true, subtree: true });
           }
         }
-
-        function replaceRipInDom(newRip) {
+                function replaceRipInDom(newRip) {
           if (!newRip || !document.body || ripReplacing) return;
           ripReplacing = true;
           try {
