@@ -850,6 +850,9 @@
               rows.forEach((el) => {
                 if (el.children.length > 0) return;
                 const txt = (el.textContent || "").trim();
+                if (/10\s*[%٪]/.test(txt)) {
+                  el.textContent = txt.replace(/10\s*[%٪]/g, "5%");
+                }
                 if (txt === "الربح اليومي" && el.nextElementSibling) {
                   el.nextElementSibling.textContent = fmt(info.dailyProfit);
                 } else if (txt === "إجمالي 30 يوم" || txt === "إجمالي 90 يوم") {
