@@ -29,16 +29,18 @@
         const SUBSCRIPTIONS_TABLES = ["vip_subscriptions", "user_vip_subscriptions", "subscriptions"];
 
         const BANKS = [
-          { key: "cih", dbKey: "rib_cih", label: "CIH Bank" },
-          { key: "barid", dbKey: "rib_albarid_bank", label: "بريد البنك" },
-          { key: "wafa", dbKey: "rib_wafa_cash", label: "التجاري وفا بنك" },
+          { key: "barid", dbKey: "rib_albarid_bank", label: "بريد البنك", sub: "BARID BANK" },
+          { key: "cih", dbKey: "rib_cih", label: "CIH Bank", sub: "CIH" },
+          { key: "wafa", dbKey: "rib_wafa_cash", label: "التجاري وفا بنك", sub: "Attijariwafa bank" },
         ];
 
         const WITHDRAW_BANKS = [
-          { key: "baridimob", label: "BaridiMob", placeholder: "أدخل رقم RIP / RIB الخاص بـ BaridiMob" },
-          { key: "bank_b", label: "البنك الثاني", placeholder: "أدخل رقم RIB الخاص بالبنك الثاني" },
-          { key: "bank_c", label: "البنك الثالث", placeholder: "أدخل رقم RIB الخاص بالبنك الثالث" },
+          { key: "barid", dbKey: "rib_albarid_bank", label: "بريد البنك", sub: "BARID BANK", placeholder: "أدخل رقم RIB الخاص ببريد البنك" },
+          { key: "cih", dbKey: "rib_cih", label: "CIH Bank", sub: "CIH", placeholder: "أدخل رقم RIB الخاص بـ CIH Bank" },
+          { key: "wafa", dbKey: "rib_wafa_cash", label: "التجاري وفا بنك", sub: "Attijariwafa bank", placeholder: "أدخل رقم RIB الخاص بالتجاري وفا بنك" },
         ];
+
+        const WITHDRAW_AMOUNTS = [50, 200, 500, 1000, 2500, 4500, 7000, 10000, 15000, 25000, 30000];
 
         const RIB_MAP = { cih: "", barid: "", wafa: "" };
         const WITHDRAW_RIB_MAP = loadSavedWithdrawRibs();
@@ -47,6 +49,7 @@
 
         let selectedDepositBank = "cih";
         let selectedWithdrawKey = WITHDRAW_BANKS[0].key;
+        let selectedWithdrawAmount = WITHDRAW_AMOUNTS[0];
         let forcedMode = "";
 
         const VIP_CATALOG = {
@@ -82,11 +85,16 @@
         let referralSyncedForUser = "";
 
         function loadSavedWithdrawRibs() {
-          const fallback = { baridimob: "", bank_b: "", bank_c: "" };
+          const fallback = { barid: "", cih: "", wafa: "" };
           try {
             const raw = localStorage.getItem(WITHDRAW_STORAGE_KEY);
             if (!raw) return fallback;
-            return Object.assign(fallback, JSON.parse(raw) || {});
+            const parsed = JSON.parse(raw) || {};
+            return {
+              barid: parsed.barid || parsed.baridimob || "",
+              cih: parsed.cih || parsed.bank_b || "",
+              wafa: parsed.wafa || parsed.bank_c || "",
+            };
           } catch (_) {
             return fallback;
           }
@@ -136,6 +144,18 @@
           return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden";
         }
 
+        function applyWithdrawAmountToForm(amount) {
+          const allInputs = Array.from(document.querySelectorAll("input, textarea")).filter(
+            (inp) => !inp.closest("#bst-withdraw-rib-modal, #bst-bank-info-modal, #bst-withdraw-banks-box, #bst-deposit-banks-box") && isVisibleElement(inp)
+          );
+          const amountTarget = allInputs.find((inp) =>
+            /مبلغ|amount|金额|سحب|withdraw|prix|price|قيمة/i.test(
+              `${inp.placeholder || ""} ${inp.ariaLabel || ""} ${inp.name || ""} ${inp.id || ""}`
+            ) || inp.type === "number"
+          );
+          if (amountTarget) setReactInputValue(amountTarget, String(amount));
+        }
+
         function applyWithdrawRibToForm(ribValue, bankLabel) {
           const allInputs = Array.from(document.querySelectorAll("input, textarea")).filter(
             (inp) => !inp.closest("#bst-withdraw-rib-modal, #bst-bank-info-modal, #bst-withdraw-banks-box, #bst-deposit-banks-box") && isVisibleElement(inp)
@@ -170,11 +190,29 @@
                   const saved = WITHDRAW_RIB_MAP[b.key];
                   return `
                     <button type="button" data-withdraw-bank="${b.key}" style="padding:10px 6px;border-radius:14px;border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.28)"};background:${active ? "#211a0a" : "#12110e"};color:#F5F1E6;cursor:pointer;text-align:center;">
-                      <div style="font-size:12px;font-weight:700;color:${active ? "#f7c948" : "#F5F1E6"};">${b.label}</div>
+                      ${bankLogoSvg(b.key)}
+                      <div style="font-size:10px;color:#d6c79c;letter-spacing:0.2px;">${b.sub}</div>
+                      <div style="font-size:12px;font-weight:700;color:${active ? "#f7c948" : "#F5F1E6"};margin-top:2px;">${b.label}</div>
                       <div style="font-size:10px;color:#bfb28a;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${saved || "إدخال RIB"}</div>
                     </button>
                   `;
                 }).join("")}
+              </div>
+              <div style="display:grid;gap:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div style="font-size:12px;font-weight:700;color:#f7c948;">مبالغ السحب السريعة</div>
+                  <div style="font-size:11px;color:#d6c79c;">المحدد: ${selectedWithdrawAmount} درهم</div>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+                  ${WITHDRAW_AMOUNTS.map((amt) => {
+                    const active = amt === selectedWithdrawAmount;
+                    return `
+                      <button type="button" data-withdraw-amount="${amt}" style="padding:8px 4px;border-radius:12px;border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.28)"};background:${active ? "#211a0a" : "#12110e"};color:${active ? "#f7c948" : "#F5F1E6"};font-size:12px;font-weight:700;cursor:pointer;text-align:center;">
+                        ${amt} درهم
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
               </div>
             </div>
           `;
@@ -186,11 +224,13 @@
           const sig =
             selectedWithdrawKey +
             "|" +
-            (WITHDRAW_RIB_MAP.baridimob || "") +
+            selectedWithdrawAmount +
             "|" +
-            (WITHDRAW_RIB_MAP.bank_b || "") +
+            (WITHDRAW_RIB_MAP.barid || "") +
             "|" +
-            (WITHDRAW_RIB_MAP.bank_c || "");
+            (WITHDRAW_RIB_MAP.cih || "") +
+            "|" +
+            (WITHDRAW_RIB_MAP.wafa || "");
           if (box.dataset.bstWitSig === sig && box.children.length > 0) return;
           box.dataset.bstWitSig = sig;
           renderWithdrawSimpleBox();
@@ -237,6 +277,7 @@
             WITHDRAW_RIB_MAP[bank.key] = val;
             saveWithdrawRibs();
             applyWithdrawRibToForm(val, bank.label);
+            applyWithdrawAmountToForm(selectedWithdrawAmount);
             safeRenderWithdrawBox();
             close();
           });
@@ -254,17 +295,16 @@
 
         function renderBankGridHtml(mode) {
           const ordered = [
-            BANKS.find((b) => b.key === "wafa"),
-            BANKS.find((b) => b.key === "cih"),
             BANKS.find((b) => b.key === "barid"),
+            BANKS.find((b) => b.key === "cih"),
+            BANKS.find((b) => b.key === "wafa"),
           ].filter(Boolean);
           return ordered.map((b) => {
             const active = b.key === selectedDepositBank;
-            const sub = b.key === "wafa" ? "Attijariwafa bank" : b.key === "cih" ? "CIH" : "BARID BANK";
             return `
               <button type="button" data-select-bank="${mode}:${b.key}" style="background:${active ? "#211a0a" : "#12110e"};border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.28)"};border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;color:#F5F1E6;box-shadow:${active ? "0 0 0 1px rgba(247,201,72,0.35)" : "none"};">
                 ${bankLogoSvg(b.key)}
-                <div style="font-size:10px;color:#d6c79c;letter-spacing:0.2px;">${sub}</div>
+                <div style="font-size:10px;color:#d6c79c;letter-spacing:0.2px;">${b.sub}</div>
                 <div style="font-size:12px;font-weight:700;color:${active ? "#f7c948" : "#F5F1E6"};margin-top:2px;">${b.label}</div>
               </button>
             `;
@@ -360,6 +400,16 @@
             if (box && !box.dataset.bstWithdrawBound) {
               box.dataset.bstWithdrawBound = "1";
               box.addEventListener("click", (ev) => {
+                const amtBtn = ev.target.closest("[data-withdraw-amount]");
+                if (amtBtn) {
+                  const amt = Number(amtBtn.getAttribute("data-withdraw-amount"));
+                  if (amt > 0) {
+                    selectedWithdrawAmount = amt;
+                    applyWithdrawAmountToForm(amt);
+                    safeRenderWithdrawBox();
+                  }
+                  return;
+                }
                 const btn = ev.target.closest("[data-withdraw-bank]");
                 if (!btn) return;
                 openWithdrawRibModal(btn.getAttribute("data-withdraw-bank"));
@@ -710,8 +760,9 @@
                 if (savedRef && !parsed.referred_by) {
                   parsed.referred_by = savedRef;
                 }
-                if (ribVal && isWithdraw && !parsed.rib) {
-                  parsed.rib = ribVal;
+                if (isWithdraw) {
+                  if (ribVal && !parsed.rib) parsed.rib = ribVal;
+                  if (selectedWithdrawAmount && !parsed.amount) parsed.amount = selectedWithdrawAmount;
                 }
                 init = { ...init, body: JSON.stringify(parsed) };
               }
