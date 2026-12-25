@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>طلبات السحب - BST</title>
+  <title>طلبات السحب والإيداع - BST</title>
   <style>
     :root {
       --bg-void: #070709;
@@ -14,6 +14,7 @@
       --text-muted: #b6b0a2;
       --green: #22c55e;
       --red: #ef4444;
+      --blue: #60a5fa;
     }
 
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -27,7 +28,7 @@
       min-height: 100vh;
     }
 
-    .container { max-width: 680px; margin: 0 auto; }
+    .container { max-width: 720px; margin: 0 auto; }
 
     .box {
       background: linear-gradient(180deg, #16161c 0%, #0e0e12 100%);
@@ -74,6 +75,8 @@
       cursor: pointer;
     }
 
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
     button.secondary {
       background: #14141a;
       color: var(--gold-bright);
@@ -85,8 +88,32 @@
       display: flex;
       gap: 8px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
+      align-items: center;
     }
     .topbar button { width: auto; margin-top: 0; padding: 9px 14px; font-size: 13px; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      flex: 1;
+      margin-top: 0;
+      padding: 11px 12px;
+      font-size: 14px;
+      border-radius: 10px;
+      background: #121218;
+      color: var(--text-muted);
+      border: 1px solid rgba(245, 196, 67, 0.2);
+      font-weight: 700;
+    }
+    .tab-btn.active {
+      background: rgba(245, 196, 67, 0.16);
+      color: var(--gold-bright);
+      border-color: var(--gold);
+    }
 
     .counter {
       background: #09090c;
@@ -118,6 +145,18 @@
       background: #0c0c10;
     }
     .row-line { margin-top: 7px; font-size: 15px; word-break: break-word; }
+
+    .badge-info {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(96, 165, 250, 0.15);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      color: var(--blue);
+      margin-top: 10px;
+    }
 
     .highlight-bank {
       display: inline-block;
@@ -158,11 +197,7 @@
       border: 1px solid rgba(255,255,255,0.2);
     }
 
-    .amount-val {
-      color: #4ade80;
-      font-weight: 800;
-      font-size: 17px;
-    }
+    .amount-val { color: #4ade80; font-weight: 800; font-size: 17px; }
 
     .row-actions { display: flex; gap: 10px; margin-top: 14px; }
     .row-actions button { flex: 1; margin-top: 0; padding: 12px; font-size: 14px; }
@@ -173,7 +208,7 @@
 <body>
   <div class="container">
     <div id="loginBox" class="box">
-      <h2>دخول قسم السحوبات</h2>
+      <h2>دخول قسم السحوبات والإيداعات</h2>
       <label for="email">البريد الإلكتروني</label>
       <input id="email" type="email" autocomplete="username" placeholder="staff@example.com" />
       <label for="password">كلمة المرور</label>
@@ -185,17 +220,23 @@
     <div id="panelBox" class="hidden">
       <div class="box">
         <h2>
-          <span>طلبات السحب</span>
+          <span id="pageTitle">طلبات السحب</span>
           <span id="pendingCount" class="counter">0</span>
         </h2>
+
+        <div class="tabs">
+          <button id="tabWithdraw" class="tab-btn active" type="button">السحب</button>
+          <button id="tabDeposit" class="tab-btn" type="button">الإيداع (مراقبة فقط)</button>
+        </div>
 
         <div class="topbar">
           <button id="refreshBtn" class="secondary" type="button">تحديث</button>
           <button id="logoutBtn" class="secondary" type="button">خروج</button>
+          <span id="liveStatus" class="counter">مباشر: متصل</span>
         </div>
 
         <div id="actionMsg" class="msg hidden"></div>
-        <div id="withdrawalsList"></div>
+        <div id="itemsList"></div>
       </div>
     </div>
   </div>
@@ -205,18 +246,18 @@
     const SUPABASE_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
 
     let accessToken = "";
+    let activeTab = "withdraw"; // "withdraw" | "deposit"
+    let msgTimer = null;
+    let realtimeSocket = null;
+    let pollTimer = null;
 
-    function showMsg(el, text) {
+    function showMsg(el, text, autoHideMs = 0) {
       el.textContent = text;
       el.classList.remove("hidden");
-    }
-
-    function escapeHtml(value) {
-      return String(value ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      if (msgTimer) clearTimeout(msgTimer);
+      if (autoHideMs > 0) {
+        msgTimer = setTimeout(() => el.classList.add("hidden"), autoHideMs);
+      }
     }
 
     function getBankName(r) {
@@ -227,12 +268,25 @@
       return r["الحساب البنكي"] || r["الحساب_البنكي"] || r.rib || r.rip || r.bank_rib || r.account_number || r.iban || r.destination || r.account || r.wallet || "";
     }
 
-    function copyText(text) {
-      navigator.clipboard.writeText(text).then(() => {
-        const msgEl = document.getElementById("actionMsg");
-        showMsg(msgEl, "تم نسخ الحساب البنكي.");
-        setTimeout(() => msgEl.classList.add("hidden"), 1500);
-      });
+    async function copyText(text) {
+      const msgEl = document.getElementById("actionMsg");
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        showMsg(msgEl, "تم نسخ الحساب البنكي.", 1500);
+      } catch {
+        showMsg(msgEl, "تعذر النسخ تلقائياً.", 2000);
+      }
     }
 
     async function sbFetch(path, options = {}) {
@@ -257,22 +311,169 @@
       const quoted = uniqueIds.map((id) => `"${id}"`).join(",");
       const rows = await sbFetch(`/rest/v1/profiles?id=in.(${encodeURIComponent(quoted)})&select=id,email,identifier`);
       const map = {};
-      if (Array.isArray(rows)) rows.forEach((p) => { map[p.id] = p.email || p.identifier || ""; });
+      if (Array.isArray(rows)) {
+        rows.forEach((p) => { map[p.id] = p.email || p.identifier || ""; });
+      }
       return map;
     }
 
-    async function loadWithdrawals() {
-      const list = document.getElementById("withdrawalsList");
-      const countEl = document.getElementById("pendingCount");
+    function updateCountDisplay(val) {
+      document.getElementById("pendingCount").textContent = String(val);
+    }
+
+    function createWithdrawRow(r, email) {
+      const bankVal = getBankName(r);
+      const ribVal = getRib(r);
+      const amountNum = Number(r.amount || 0);
+
+      const div = document.createElement("div");
+      div.className = "row";
+      div.dataset.orderId = String(r.id);
+
+      const bankLine = document.createElement("div");
+      bankLine.className = "row-line";
+      bankLine.innerHTML = '<strong>البنك:</strong> ';
+      const bankSpan = document.createElement("span");
+      bankSpan.className = "highlight-bank";
+      bankSpan.textContent = bankVal;
+      bankLine.appendChild(bankSpan);
+
+      const amountLine = document.createElement("div");
+      amountLine.className = "row-line";
+      amountLine.innerHTML = '<strong>المبلغ:</strong> ';
+      const amountSpan = document.createElement("span");
+      amountSpan.className = "amount-val";
+      amountSpan.textContent = String(r.amount ?? "");
+      amountLine.appendChild(amountSpan);
+
+      const playerLine = document.createElement("div");
+      playerLine.className = "row-line";
+      playerLine.innerHTML = '<strong>اللاعب:</strong> ';
+      playerLine.appendChild(document.createTextNode(email || "غير متوفر"));
+
+      const ribWrap = document.createElement("div");
+      ribWrap.className = "rib-wrap";
+      ribWrap.innerHTML = '<strong>الحساب / RIB:</strong> ';
+      const ribSpan = document.createElement("span");
+      ribSpan.className = "highlight-rib";
+      ribSpan.textContent = ribVal || "غير مسجّل";
+      ribWrap.appendChild(ribSpan);
+
+      if (ribVal) {
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "copy-btn";
+        copyBtn.type = "button";
+        copyBtn.textContent = "نسخ";
+        copyBtn.addEventListener("click", () => copyText(ribVal));
+        ribWrap.appendChild(copyBtn);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "row-actions";
+
+      const approveBtn = document.createElement("button");
+      approveBtn.className = "approve";
+      approveBtn.type = "button";
+      approveBtn.textContent = "موافقة";
+
+      const rejectBtn = document.createElement("button");
+      rejectBtn.className = "reject";
+      rejectBtn.type = "button";
+      rejectBtn.textContent = "رفض";
+
+      const setBusy = (busy) => {
+        approveBtn.disabled = busy;
+        rejectBtn.disabled = busy;
+      };
+
+      approveBtn.addEventListener("click", () =>
+        decideWithdraw({ orderId: r.id, email, userId: r.user_id || "", amount: amountNum, status: "completed", setBusy })
+      );
+      rejectBtn.addEventListener("click", () =>
+        decideWithdraw({ orderId: r.id, email, userId: r.user_id || "", amount: amountNum, status: "rejected", setBusy })
+      );
+
+      actions.append(approveBtn, rejectBtn);
+      div.append(bankLine, amountLine, playerLine, ribWrap, actions);
+      return div;
+    }
+
+    function createDepositRow(r, email) {
+      const bankVal = getBankName(r);
+      const ribVal = getRib(r);
+
+      const div = document.createElement("div");
+      div.className = "row";
+      div.dataset.orderId = String(r.id);
+
+      const bankLine = document.createElement("div");
+      bankLine.className = "row-line";
+      bankLine.innerHTML = '<strong>البنك:</strong> ';
+      const bankSpan = document.createElement("span");
+      bankSpan.className = "highlight-bank";
+      bankSpan.textContent = bankVal;
+      bankLine.appendChild(bankSpan);
+
+      const amountLine = document.createElement("div");
+      amountLine.className = "row-line";
+      amountLine.innerHTML = '<strong>المبلغ:</strong> ';
+      const amountSpan = document.createElement("span");
+      amountSpan.className = "amount-val";
+      amountSpan.textContent = String(r.amount ?? "");
+      amountLine.appendChild(amountSpan);
+
+      const playerLine = document.createElement("div");
+      playerLine.className = "row-line";
+      playerLine.innerHTML = '<strong>اللاعب:</strong> ';
+      playerLine.appendChild(document.createTextNode(email || "غير متوفر"));
+
+      const ribWrap = document.createElement("div");
+      ribWrap.className = "rib-wrap";
+      ribWrap.innerHTML = '<strong>الحساب / RIB:</strong> ';
+      const ribSpan = document.createElement("span");
+      ribSpan.className = "highlight-rib";
+      ribSpan.textContent = ribVal || "غير مسجّل";
+      ribWrap.appendChild(ribSpan);
+
+      if (ribVal) {
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "copy-btn";
+        copyBtn.type = "button";
+        copyBtn.textContent = "نسخ";
+        copyBtn.addEventListener("click", () => copyText(ribVal));
+        ribWrap.appendChild(copyBtn);
+      }
+
+      const badge = document.createElement("div");
+      badge.className = "badge-info";
+      badge.textContent = "تمت الموافقة من Admin — عرض فقط (يختفي تلقائياً عند القبول أو الرفض)";
+
+      // لا توجد أزرار موافقة أو رفض لطلبات الإيداع
+      div.append(bankLine, amountLine, playerLine, ribWrap, badge);
+      return div;
+    }
+
+    async function loadItems() {
+      const list = document.getElementById("itemsList");
+      const titleEl = document.getElementById("pageTitle");
+      const isDeposit = activeTab === "deposit";
+
+      titleEl.textContent = isDeposit ? "طلبات الإيداع (موافق عليها من Admin)" : "طلبات السحب";
       list.innerHTML = '<div class="msg">جاري التحميل...</div>';
 
       try {
-        const rows = await sbFetch("/rest/v1/orders?type=eq.withdraw&status=eq.pending&order=created_at.desc");
+        const endpoint = isDeposit
+          ? "/rest/v1/orders?type=eq.deposit&status=eq.approved_by_admin&order=created_at.desc"
+          : "/rest/v1/orders?type=eq.withdraw&status=eq.pending&order=created_at.desc";
+
+        const rows = await sbFetch(endpoint);
         const arr = Array.isArray(rows) ? rows : [];
-        countEl.textContent = arr.length;
+        updateCountDisplay(arr.length);
 
         if (arr.length === 0) {
-          list.innerHTML = '<div class="msg">لا توجد طلبات سحب معلّقة.</div>';
+          list.innerHTML = isDeposit
+            ? '<div class="msg">لا توجد طلبات إيداع معتمدة من Admin حالياً.</div>'
+            : '<div class="msg">لا توجد طلبات سحب معلّقة.</div>';
           return;
         }
 
@@ -281,50 +482,43 @@
 
         arr.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
-          const bankVal = getBankName(r);
-          const ribVal = getRib(r);
-
-          const div = document.createElement("div");
-          div.className = "row";
-          div.innerHTML = `
-            <div class="row-line"><strong>البنك:</strong> <span class="highlight-bank">${escapeHtml(bankVal)}</span></div>
-            <div class="row-line"><strong>المبلغ:</strong> <span class="amount-val">${escapeHtml(r.amount ?? "")}</span></div>
-            <div class="row-line"><strong>اللاعب:</strong> ${escapeHtml(email)}</div>
-            <div class="rib-wrap">
-              <strong>الحساب / RIB:</strong>
-              <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل")}</span>
-              ${ribVal ? `<button class="copy-btn" type="button" onclick="copyText('${escapeHtml(ribVal)}')">نسخ</button>` : ""}
-            </div>
-            <div class="row-actions">
-              <button class="approve" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'completed')">موافقة</button>
-              <button class="reject" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'rejected')">رفض</button>
-            </div>
-          `;
-          list.appendChild(div);
+          const rowEl = isDeposit ? createDepositRow(r, email) : createWithdrawRow(r, email);
+          list.appendChild(rowEl);
         });
       } catch (err) {
-        list.innerHTML = '<div class="msg">خطأ في جلب السحوبات: ' + escapeHtml(err.message) + '</div>';
+        list.innerHTML = '<div class="msg">خطأ في جلب الطلبات: ' + String(err.message || err) + '</div>';
       }
     }
 
-    window.decideWithdraw = async function (orderId, email, userId, amount, status) {
+    async function decideWithdraw({ orderId, email, userId, amount, status, setBusy }) {
       const msgEl = document.getElementById("actionMsg");
       const actionText = status === "completed" ? "الموافقة على هذا السحب" : "رفض هذا السحب";
       if (!confirm(`هل أنت متأكد من ${actionText} (${amount})؟`)) return;
 
+      setBusy(true);
       try {
         showMsg(msgEl, "جاري التنفيذ...");
 
         if (status === "rejected") {
-          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
+          const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
             method: "PATCH",
             headers: { "Prefer": "return=representation" },
             body: JSON.stringify({ status: "rejected" })
           });
-          showMsg(msgEl, "تم رفض الطلب.");
-          await loadWithdrawals();
+          if (!Array.isArray(updated) || updated.length === 0) {
+            showMsg(msgEl, "تمت معالجة الطلب مسبقاً.");
+          } else {
+            showMsg(msgEl, "تم رفض الطلب.");
+          }
+          await loadItems();
           return;
         }
+
+        const targetUser = (email && email !== "غير متوفر") ? email : userId;
+        await sbFetch("/rest/v1/rpc/admin_deduct_balance_smart", {
+          method: "POST",
+          body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
+        });
 
         const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
           method: "PATCH",
@@ -333,30 +527,126 @@
         });
 
         if (!Array.isArray(updated) || updated.length === 0) {
-          showMsg(msgEl, "تمت معالجة الطلب مسبقاً.");
-          await loadWithdrawals();
+          showMsg(msgEl, "تم خصم الرصيد لكن الطلب لم يعد معلّقاً؛ راجع السجل.");
+        } else {
+          showMsg(msgEl, "تمت الموافقة والخصم بنجاح.");
+        }
+        await loadItems();
+      } catch (err) {
+        showMsg(msgEl, "حدث خطأ: " + (err.message || err));
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function removeOrderFromDom(orderId) {
+      const el = document.querySelector(`.row[data-order-id="${CSS.escape(String(orderId))}"]`);
+      if (el) {
+        el.remove();
+        const remaining = document.querySelectorAll("#itemsList .row").length;
+        updateCountDisplay(remaining);
+        if (remaining === 0) {
+          document.getElementById("itemsList").innerHTML =
+            activeTab === "deposit"
+              ? '<div class="msg">لا توجد طلبات إيداع معتمدة من Admin حالياً.</div>'
+              : '<div class="msg">لا توجد طلبات سحب معلّقة.</div>';
+        }
+      }
+    }
+
+    function handleRealtimePayload(payload) {
+      const rec = payload?.record || payload?.old_record || {};
+      const type = rec.type;
+      const status = rec.status;
+      const id = rec.id;
+
+      if (activeTab === "deposit" && type === "deposit") {
+        // يظهر فقط عندما يصبح approved_by_admin، ويختفي فوراً عند القبول أو الرفض أو أي حالة أخرى
+        if (payload.eventType === "DELETE" || (status && status !== "approved_by_admin")) {
+          if (id) removeOrderFromDom(id);
           return;
         }
-
-        const targetUser = (email && email !== "غير متوفر") ? email : userId;
-        try {
-          await sbFetch("/rest/v1/rpc/admin_deduct_balance_smart", {
-            method: "POST",
-            body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
-          });
-          showMsg(msgEl, "تمت الموافقة بنجاح.");
-        } catch (rpcErr) {
-          showMsg(msgEl, "تمت الموافقة لكن تعذر خصم الرصيد تلقائياً: " + rpcErr.message);
+        loadItems();
+      } else if (activeTab === "withdraw" && type === "withdraw") {
+        if (payload.eventType === "DELETE" || (status && status !== "pending")) {
+          if (id) removeOrderFromDom(id);
+          return;
         }
-
-        await loadWithdrawals();
-      } catch (err) {
-        showMsg(msgEl, "حدث خطأ: " + err.message);
+        loadItems();
       }
-    };
+    }
+
+    function startRealtime() {
+      stopRealtime();
+      const statusEl = document.getElementById("liveStatus");
+      const wsUrl = SUPABASE_URL.replace(/^https?:\/\//, "wss://") +
+        "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_KEY) + "&vsn=1.0.0";
+
+      try {
+        const ws = new WebSocket(wsUrl);
+        realtimeSocket = ws;
+
+        ws.onopen = () => {
+          statusEl.textContent = "مباشر: متصل";
+          ws.send(JSON.stringify({
+            topic: "realtime:public:orders",
+            event: "phx_join",
+            payload: {
+              config: {
+                postgres_changes: [{ event: "*", schema: "public", table: "orders" }]
+              }
+            },
+            ref: "1"
+          }));
+        };
+
+        ws.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg.event === "postgres_changes" && msg.payload?.data) {
+              handleRealtimePayload(msg.payload.data);
+            }
+          } catch {}
+        };
+
+        ws.onclose = () => {
+          statusEl.textContent = "مباشر: متقطع";
+        };
+      } catch {
+        statusEl.textContent = "مباشر: غير متاح";
+      }
+
+      // احتياط دوري خفيف كل 8 ثوانٍ لضمان الاختفاء حتى لو انقطع WebSocket
+      pollTimer = setInterval(() => {
+        if (accessToken) loadItems();
+      }, 8000);
+    }
+
+    function stopRealtime() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      if (realtimeSocket) {
+        try { realtimeSocket.close(); } catch {}
+        realtimeSocket = null;
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.getElementById("tabWithdraw").classList.toggle("active", tab === "withdraw");
+      document.getElementById("tabDeposit").classList.toggle("active", tab === "deposit");
+      document.getElementById("actionMsg").classList.add("hidden");
+      loadItems();
+    }
+
+    document.getElementById("tabWithdraw").addEventListener("click", () => switchTab("withdraw"));
+    document.getElementById("tabDeposit").addEventListener("click", () => switchTab("deposit"));
 
     document.getElementById("loginBtn").addEventListener("click", async () => {
       const loginMsg = document.getElementById("loginMsg");
+      const loginBtn = document.getElementById("loginBtn");
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
 
@@ -365,6 +655,7 @@
         return;
       }
 
+      loginBtn.disabled = true;
       try {
         showMsg(loginMsg, "جاري الدخول...");
         const data = await sbFetch("/auth/v1/token?grant_type=password", {
@@ -374,14 +665,18 @@
         accessToken = data.access_token;
         document.getElementById("loginBox").classList.add("hidden");
         document.getElementById("panelBox").classList.remove("hidden");
-        await loadWithdrawals();
+        await loadItems();
+        startRealtime();
       } catch (err) {
-        showMsg(loginMsg, "خطأ في الدخول: " + err.message);
+        showMsg(loginMsg, "خطأ في الدخول: " + (err.message || err));
+      } finally {
+        loginBtn.disabled = false;
       }
     });
 
-    document.getElementById("refreshBtn").addEventListener("click", loadWithdrawals);
+    document.getElementById("refreshBtn").addEventListener("click", loadItems);
     document.getElementById("logoutBtn").addEventListener("click", () => {
+      stopRealtime();
       accessToken = "";
       document.getElementById("panelBox").classList.add("hidden");
       document.getElementById("loginBox").classList.remove("hidden");
