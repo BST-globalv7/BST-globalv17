@@ -83,14 +83,22 @@
           return `${window.location.origin}${basePath || "/"}`;
         }
 
+        function cleanInviteCode(raw) {
+          let code = String(raw || "").trim();
+          try { code = decodeURIComponent(code).trim(); } catch (_) {}
+          code = code.replace(/[^A-Za-z0-9_-]/g, "");
+          if (code === "5E151645") code = "5E15164";
+          return code;
+        }
+
         function extractInviteCode(str) {
           const m = String(str || "").match(/[?&]invite=([^&#\s]+)/i);
           if (!m || !m[1]) return "";
-          try { return decodeURIComponent(m[1]).trim(); } catch (_) { return m[1].trim(); }
+          return cleanInviteCode(m[1]);
         }
 
         function buildInviteUrl(code) {
-          const clean = String(code || "").trim();
+          const clean = cleanInviteCode(code);
           const base = getBaseUrl();
           return clean ? `${base}?invite=${encodeURIComponent(clean)}` : base;
         }
@@ -103,12 +111,23 @@
               return code;
             }
           } catch (_) {}
-          try { return localStorage.getItem(REF_STORAGE_KEY) || ""; } catch (_) { return ""; }
+          try {
+            const saved = cleanInviteCode(localStorage.getItem(REF_STORAGE_KEY) || "");
+            if (saved) localStorage.setItem(REF_STORAGE_KEY, saved);
+            return saved;
+          } catch (_) { return ""; }
         }
         captureInviteFromUrl();
 
+        function hasMountedAppShell() {
+          const root = document.getElementById("root");
+          if (!root || root.children.length === 0) return false;
+          const txt = document.body ? (document.body.innerText || "") : "";
+          return txt.includes("BST GLOBAL") || txt.includes("ادع الأصدقاء") || txt.includes("أنا");
+        }
+
         function isInviteFriendsPage() {
-          if (!document.body) return false;
+          if (!document.body || !hasMountedAppShell()) return false;
           const hash = (window.location.hash || "").toLowerCase();
           if (hash.includes("invite") || hash.includes("friends") || hash.includes("team") || hash.includes("refer")) {
             return true;
@@ -118,8 +137,7 @@
             txt.includes("ادع الأصدقاء") ||
             txt.includes("رابط الدعوة") ||
             txt.includes("مكافآت إيداع الفريق") ||
-            txt.includes("اربح عمولة عند إيداع أصدقائك المدعوين") ||
-            txt.includes("invite=");
+            txt.includes("اربح عمولة عند إيداع أصدقائك المدعوين");
           const isDepositOrWithdraw =
             txt.includes("رقم RIB للدفع") ||
             txt.includes("تأكيد طلب الإيداع") ||
@@ -1015,21 +1033,15 @@
               );
               if (pRes.ok) {
                 const rows = await pRes.json();
-                myCode = String((rows && rows[0] && rows[0].referral_code) || "").trim();
+                myCode = cleanInviteCode((rows && rows[0] && rows[0].referral_code) || "");
               }
             } catch (_) {}
 
             if (!myCode) {
-              const bodyTxt = document.body.innerText || "";
-              const brokenCode = extractInviteCode(bodyTxt);
-              if (brokenCode) {
-                myCode = brokenCode;
-              } else {
-                const codeEl = Array.from(document.querySelectorAll("div, span")).find((el) =>
-                  !el.closest("#bst-team-levels-box") && /^\d{5,10}$/.test((el.textContent || "").trim())
-                );
-                myCode = codeEl ? codeEl.textContent.trim() : auth.userId.slice(0, 8).toUpperCase();
-              }
+              const codeEl = Array.from(document.querySelectorAll("div, span")).find((el) =>
+                !el.closest("#bst-team-levels-box") && /^\d{5,10}$/.test((el.textContent || "").trim())
+              );
+              myCode = cleanInviteCode(codeEl ? codeEl.textContent.trim() : auth.userId.slice(0, 8).toUpperCase());
             }
             if (!myCode) return;
 
@@ -1286,4 +1298,3 @@
     </script>
   </body>
 </html>
-        
