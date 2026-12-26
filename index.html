@@ -887,7 +887,7 @@
           try {
             Object.entries(VIP_CATALOG).forEach(([code, info]) => {
               const card = findVipCard(code);
-              if (!card || card.dataset.bstApplied === code) return;
+              if (!card) return;
               card.setAttribute("data-vip-plan", code);
 
               const rows = Array.from(card.querySelectorAll("div, p, span"));
@@ -896,7 +896,10 @@
                 const txt = (el.textContent || "").trim();
                 return /د\.م/.test(txt) && /\d/.test(txt) && !txt.includes("الربح") && !txt.includes("إجمالي");
               });
-              if (priceEl) priceEl.textContent = fmt(info.price);
+              const targetPrice = fmt(info.price);
+              if (priceEl && priceEl.textContent !== targetPrice) {
+                priceEl.textContent = targetPrice;
+              }
 
               rows.forEach((el) => {
                 if (el.children.length > 0) return;
@@ -905,13 +908,21 @@
                   /^الربح اليومي(?:\s*(?::\s*)?(?:\(\s*\d+(?:[.,]\d+)?\s*%\s*\)|\d+(?:[.,]\d+)?\s*%))?$/.test(txt) &&
                   el.nextElementSibling
                 ) {
-                  el.textContent = `الربح اليومي (${DAILY_PROFIT_LABEL})`;
-                  el.nextElementSibling.textContent = fmt(info.dailyProfit);
-                } else if (txt === "إجمالي 30 يوم" || txt === "إجمالي 90 يوم") {
-                  el.textContent = "إجمالي 100 يوم";
-                  if (el.nextElementSibling) el.nextElementSibling.textContent = fmt(info.total100);
-                } else if (txt === "إجمالي 100 يوم" && el.nextElementSibling) {
-                  el.nextElementSibling.textContent = fmt(info.total100);
+                  const targetLabel = `الربح اليومي (${DAILY_PROFIT_LABEL})`;
+                  if (el.textContent !== targetLabel) el.textContent = targetLabel;
+                  const targetDaily = fmt(info.dailyProfit);
+                  if (el.nextElementSibling.textContent !== targetDaily) {
+                    el.nextElementSibling.textContent = targetDaily;
+                  }
+                } else if (
+                  (txt === "إجمالي 30 يوم" || txt === "إجمالي 90 يوم" || txt === "إجمالي 100 يوم") &&
+                  el.nextElementSibling
+                ) {
+                  if (txt !== "إجمالي 100 يوم") el.textContent = "إجمالي 100 يوم";
+                  const targetTotal = fmt(info.total100);
+                  if (el.nextElementSibling.textContent !== targetTotal) {
+                    el.nextElementSibling.textContent = targetTotal;
+                  }
                 }
               });
 
