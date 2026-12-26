@@ -96,9 +96,6 @@
               const code = decodeURIComponent(m[1]).trim();
               if (code) {
                 localStorage.setItem(REF_STORAGE_KEY, code);
-                if (window.location.hash && window.location.hash.includes("register")) {
-                  window.history.replaceState(null, "", buildInviteUrl(code));
-                }
               }
               return code;
             }
