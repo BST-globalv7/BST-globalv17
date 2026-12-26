@@ -114,12 +114,9 @@
           if (card && card.parentNode) card.remove();
           const fallback = document.getElementById("bst-invite-fallback");
           if (fallback && fallback.parentNode) fallback.remove();
-          document.querySelectorAll("[data-bst-comm-hidden='1']").forEach((el) => {
-            el.style.display = "";
-            el.removeAttribute("data-bst-comm-hidden");
-          });
         }
-                function getSelectedWithdrawBank() {
+
+        function getSelectedWithdrawBank() {
           return BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
         }
 
@@ -143,8 +140,7 @@
           }
           return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="20" height="16" viewBox="0 0 48 28" fill="none"><circle cx="24" cy="7" r="3.5" fill="#f7c948"/><path d="M12 14L24 20L36 14" stroke="#f7c948" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11V24" stroke="#f7c948" stroke-width="4" stroke-linecap="round"/></svg></span>`;
         }
-
-        function getAvailableBalanceFromDom() {
+                        function getAvailableBalanceFromDom() {
           const host = document.getElementById("bst-withdraw-clean-root");
           const savedBal = host && host.dataset.bstBalance ? Number(host.dataset.bstBalance) : NaN;
           if (Number.isFinite(savedBal) && savedBal > 0) return savedBal;
@@ -282,7 +278,7 @@
             });
           }
         }
-                async function submitCleanWithdrawOrder() {
+                        async function submitCleanWithdrawOrder() {
           const inlineInput = document.getElementById("bst-w-rib-inline");
           const rib = (inlineInput ? inlineInput.value : selectedWithdrawRib || "").trim();
           selectedWithdrawRib = rib;
@@ -509,7 +505,7 @@
             ripReplacing = false;
           }
         }
-                function selectDepositBankDirect(bankKey) {
+                        function selectDepositBankDirect(bankKey) {
           const bank = BANKS.find((b) => b.key === bankKey) || BANKS[0];
           selectedDepositBank = bank.key;
 
@@ -797,13 +793,13 @@
                   mountBankSections();
                   if (isInviteFriendsPage()) syncReferralTeamCard();
                   else cleanupReferralOutsidePage();
-                }, 800);
+                }, 220);
               });
               ripObserver.observe(document.body, { childList: true, subtree: true });
             }
           } catch (_) {}
         }
-                function extractAuthInfo() {
+                        function extractAuthInfo() {
           try {
             for (let i = 0; i < localStorage.length; i++) {
               const key = localStorage.key(i);
@@ -1009,22 +1005,6 @@
           return { ok: res.ok, status: res.status, data };
         }
 
-        function hideOldCommissionGrid(commissionCard) {
-          if (!commissionCard) return;
-          const grids = Array.from(commissionCard.querySelectorAll("div")).filter((el) => {
-            if (el.id === "bst-team-levels-box") return false;
-            const txt = el.textContent || "";
-            return txt.includes("استرداد من مبلغ الإيداع") && (txt.includes("L1") || txt.includes("L2") || txt.includes("L3"));
-          });
-          grids.forEach((el) => {
-            const target = el.parentElement && el.parentElement !== commissionCard ? el.parentElement : el;
-            if (target.getAttribute("data-bst-comm-hidden") !== "1") {
-              target.style.display = "none";
-              target.setAttribute("data-bst-comm-hidden", "1");
-            }
-          });
-        }
-
         async function syncReferralTeamCard() {
           if (!document.body || referralSyncInFlight) return;
           if (!isInviteFriendsPage()) {
@@ -1106,23 +1086,32 @@
               ? (commissionHeading.closest("section, article, div[class*='rounded']") || commissionHeading.parentElement)
               : null;
 
-            if (!commissionCard) return;
-            hideOldCommissionGrid(commissionCard);
+            const depositBtn = Array.from(document.querySelectorAll("button, a")).find((el) =>
+              (el.textContent || "").trim() === "إيداع"
+            );
+            const tabsRow = depositBtn
+              ? depositBtn.closest("div[class*='grid'], div[class*='flex']")
+              : null;
+
+            if (!commissionCard || !commissionCard.parentElement) return;
 
             let card = document.getElementById("bst-team-levels-box");
             if (!card) {
               card = document.createElement("div");
               card.id = "bst-team-levels-box";
               card.style.cssText =
-                "margin:12px 0 10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;width:100%;";
+                "margin:10px 0 12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;width:100%;";
             }
 
-            if (commissionHeading && commissionHeading.parentElement) {
-              if (commissionHeading.nextElementSibling !== card) {
-                commissionHeading.insertAdjacentElement("afterend", card);
+            if (tabsRow && tabsRow.parentElement === commissionCard.parentElement) {
+              if (tabsRow.nextElementSibling !== card) {
+                tabsRow.insertAdjacentElement("afterend", card);
               }
-            } else if (!commissionCard.contains(card)) {
-              commissionCard.prepend(card);
+              if (card.nextElementSibling !== commissionCard) {
+                commissionCard.parentElement.insertBefore(card, commissionCard);
+              }
+            } else if (commissionCard.previousElementSibling !== card) {
+              commissionCard.parentElement.insertBefore(card, commissionCard);
             }
 
             const sig = JSON.stringify(stats);
@@ -1131,9 +1120,9 @@
 
             card.innerHTML = `
               <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
-                <div style="font-size:12px;color:#f7c948;font-weight:700;">L1 (12%)</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;">${Number(stats.l1_count || 0)} عضو</div>
-                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l1_comm || 0).toFixed(2)} د.م</div>
+                <div style="font-size:12px;color:#f7c948;font-weight:700;">L3 (1%)</div>
+                <div style="font-size:15px;font-weight:800;margin-top:4px;">${Number(stats.l3_count || 0)} عضو</div>
+                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l3_comm || 0).toFixed(2)} د.م</div>
               </div>
               <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
                 <div style="font-size:12px;color:#f7c948;font-weight:700;">L2 (3%)</div>
@@ -1141,9 +1130,9 @@
                 <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l2_comm || 0).toFixed(2)} د.م</div>
               </div>
               <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
-                <div style="font-size:12px;color:#f7c948;font-weight:700;">L3 (1%)</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;">${Number(stats.l3_count || 0)} عضو</div>
-                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l3_comm || 0).toFixed(2)} د.م</div>
+                <div style="font-size:12px;color:#f7c948;font-weight:700;">L1 (12%)</div>
+                <div style="font-size:15px;font-weight:800;margin-top:4px;">${Number(stats.l1_count || 0)} عضو</div>
+                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l1_comm || 0).toFixed(2)} د.م</div>
               </div>
             `;
           } finally {
@@ -1323,7 +1312,7 @@
             mountStatsOnce();
             if (isInviteFriendsPage()) syncReferralTeamCard();
             else cleanupReferralOutsidePage();
-          }, 400);
+          }, 220);
         }, true);
 
         clearInterval(window.__bstUiTimer);
@@ -1341,7 +1330,7 @@
               cleanupReferralOutsidePage();
             }
           } catch (_) {}
-        }, 2500);
+        }, 600);
 
         window.addEventListener("hashchange", () => {
           captureInviteFromUrl();
