@@ -1086,11 +1086,11 @@
               ? (commissionHeading.closest("section, article, div[class*='rounded']") || commissionHeading.parentElement)
               : null;
 
-            const depositTabBtn = Array.from(document.querySelectorAll("button, a")).find((el) =>
+            const depositBtn = Array.from(document.querySelectorAll("button, a")).find((el) =>
               (el.textContent || "").trim() === "إيداع"
             );
-            const depositBar = depositTabBtn
-              ? (depositTabBtn.closest("div[class*='grid'], div[class*='flex']") || depositTabBtn.parentElement)
+            const tabsRow = depositBtn
+              ? depositBtn.closest("div[class*='grid'], div[class*='flex']")
               : null;
 
             if (!commissionCard || !commissionCard.parentElement) return;
@@ -1100,14 +1100,17 @@
               card = document.createElement("div");
               card.id = "bst-team-levels-box";
               card.style.cssText =
-                "margin:10px 0 12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;";
+                "margin:10px 0 12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;width:100%;";
             }
 
-            if (depositBar && depositBar.parentElement === commissionCard.parentElement) {
-              if (card.previousElementSibling !== depositBar) {
+            if (tabsRow && tabsRow.parentElement === commissionCard.parentElement) {
+              if (tabsRow.nextElementSibling !== card) {
+                tabsRow.insertAdjacentElement("afterend", card);
+              }
+              if (card.nextElementSibling !== commissionCard) {
                 commissionCard.parentElement.insertBefore(card, commissionCard);
               }
-            } else if (card.nextSibling !== commissionCard) {
+            } else if (commissionCard.previousElementSibling !== card) {
               commissionCard.parentElement.insertBefore(card, commissionCard);
             }
 
