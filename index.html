@@ -14,6 +14,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
     <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261226-vip-rate-5"></script>
     <link rel="stylesheet" crossorigin href="./index-Cu22Gafu.css" />
+    <style>
+      #bst-team-levels-box,
+      #bst-team-card {
+        display: none !important;
+      }
+    </style>
   </head>
   <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
     <div id="root"></div>
@@ -151,6 +157,7 @@
         function removeFloatingSwitcher() {
           const oldBar = document.getElementById("bst-rib-switcher");
           if (oldBar && oldBar.parentNode) oldBar.remove();
+          document.querySelectorAll("#bst-team-levels-box, #bst-team-card").forEach((el) => el.remove());
         }
                 function bankLogoSvg(key) {
           if (key === "wafa") {
@@ -1024,6 +1031,7 @@
         }
 
         async function syncReferralTeamCard() {
+          document.querySelectorAll("#bst-team-levels-box, #bst-team-card").forEach((el) => el.remove());
           if (!document.body || referralSyncInFlight) return;
           const root = document.getElementById("root");
           if (!root || root.children.length === 0) return;
@@ -1080,44 +1088,6 @@
                 if (btn.textContent !== nextTxt) btn.textContent = nextTxt;
               }
             });
-
-            const anchor = Array.from(document.querySelectorAll("div, section")).find((el) =>
-              !el.closest("#bst-team-levels-box, #bst-invite-fallback") &&
-              (el.textContent || "").includes("اربح عمولة عند إيداع أصدقائك المدعوين")
-            );
-            if (!anchor) return;
-
-            let card = document.getElementById("bst-team-levels-box");
-            if (!card || !card.isConnected) {
-              if (card) card.remove();
-              card = document.createElement("div");
-              card.id = "bst-team-levels-box";
-              card.style.cssText =
-                "margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;";
-              anchor.appendChild(card);
-            }
-
-            const sig = JSON.stringify(stats);
-            if (card.dataset.bstRendered === sig) return;
-            card.dataset.bstRendered = sig;
-
-            card.innerHTML = `
-              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
-                <div style="font-size:12px;color:#f7c948;font-weight:700;">L1 (12%)</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;">${stats.l1_count} عضو</div>
-                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l1_comm).toFixed(2)} د.م</div>
-              </div>
-              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
-                <div style="font-size:12px;color:#f7c948;font-weight:700;">L2 (3%)</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;">${stats.l2_count} عضو</div>
-                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l2_comm).toFixed(2)} د.م</div>
-              </div>
-              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
-                <div style="font-size:12px;color:#f7c948;font-weight:700;">L3 (1%)</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;">${stats.l3_count} عضو</div>
-                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l3_comm).toFixed(2)} د.م</div>
-              </div>
-            `;
           } finally {
             referralSyncInFlight = false;
           }
@@ -1309,6 +1279,7 @@
         window.__bstUiTimer = setInterval(() => {
           if (!document.body) return;
           try {
+            document.querySelectorAll("#bst-team-levels-box, #bst-team-card").forEach((el) => el.remove());
             const txt = document.body.innerText || "";
             if (txt.includes("سحب الأموال") && !txt.includes("رقم RIB للدفع") && !txt.includes("تأكيد طلب الإيداع")) {
               mountCleanWithdrawScreen();
