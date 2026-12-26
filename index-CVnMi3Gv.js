@@ -12662,7 +12662,7 @@ var VIP_PACKAGES = [
 		level: 1,
 		code: "VIP1",
 		price: 100,
-		dailyRatePercent: 10,
+		dailyRatePercent: 5,
 		durationDays: 30,
 		dailyProfit: 10,
 		totalProfit: 300
@@ -12671,7 +12671,7 @@ var VIP_PACKAGES = [
 		level: 2,
 		code: "VIP2",
 		price: 250,
-		dailyRatePercent: 10,
+		dailyRatePercent: 5,
 		durationDays: 30,
 		dailyProfit: 25,
 		totalProfit: 750
@@ -12680,7 +12680,7 @@ var VIP_PACKAGES = [
 		level: 3,
 		code: "VIP3",
 		price: 400,
-		dailyRatePercent: 10,
+		dailyRatePercent: 5,
 		durationDays: 30,
 		dailyProfit: 40,
 		totalProfit: 1200
@@ -12689,7 +12689,7 @@ var VIP_PACKAGES = [
 		level: 4,
 		code: "VIP4",
 		price: 750,
-		dailyRatePercent: 10,
+		dailyRatePercent: 5,
 		durationDays: 30,
 		dailyProfit: 75,
 		totalProfit: 2250
@@ -12698,7 +12698,7 @@ var VIP_PACKAGES = [
 		level: 5,
 		code: "VIP5",
 		price: 1e3,
-		dailyRatePercent: 10,
+		dailyRatePercent: 5,
 		durationDays: 30,
 		dailyProfit: 100,
 		totalProfit: 3e3
@@ -12707,7 +12707,7 @@ var VIP_PACKAGES = [
 		level: 6,
 		code: "VIP6",
 		price: 1500,
-		dailyRatePercent: 10,
+		dailyRatePercent: 5,
 		durationDays: 30,
 		dailyProfit: 150,
 		totalProfit: 4500
@@ -12716,7 +12716,7 @@ var VIP_PACKAGES = [
 		level: 7,
 		code: "VIP7",
 		price: 2e3,
-		dailyRatePercent: 10,
+		dailyRatePercent: 5,
 		durationDays: 30,
 		dailyProfit: 200,
 		totalProfit: 6e3
@@ -12725,7 +12725,7 @@ var VIP_PACKAGES = [
 		level: 8,
 		code: "VIP8",
 		price: 3e3,
-		dailyRatePercent: 10,
+		dailyRatePercent: 5,
 		durationDays: 30,
 		dailyProfit: 300,
 		totalProfit: 9e3
@@ -34583,7 +34583,7 @@ function mapActivePackage(row) {
 		code: row.code,
 		price: toNumber(row.price),
 		dailyProfit: toNumber(row.daily_profit),
-		dailyRatePercent: toNumber(row.daily_rate_percent, 10),
+		dailyRatePercent: toNumber(row.daily_rate_percent, 5),
 		durationDays: row.duration_days,
 		daysClaimed: row.days_claimed,
 		totalEarnedFromPackage: toNumber(row.total_earned),
