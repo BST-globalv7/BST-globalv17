@@ -61,8 +61,6 @@
         };
 
         const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
-        const escapeAttr = (s) =>
-          String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
         let latestRip = "";
         let ripObserverStarted = false;
@@ -76,79 +74,19 @@
         let activeRequestSeq = 0;
         let referralSyncInFlight = false;
 
-        function getBaseUrl() {
-          const pathname = window.location.pathname || "/";
-          const cleanPath = pathname.replace(/\/BST-globalv17\/?/i, "/");
-          const basePath = cleanPath.endsWith("/") ? cleanPath : cleanPath.replace(/\/[^/]*$/, "/");
-          return `${window.location.origin}${basePath || "/"}`;
-        }
-
-        function cleanInviteCode(raw) {
-          let code = String(raw || "").trim();
-          try { code = decodeURIComponent(code).trim(); } catch (_) {}
-          code = code.replace(/[^A-Za-z0-9_-]/g, "");
-          if (code === "5E151645") code = "5E15164";
-          return code;
-        }
-
-        function extractInviteCode(str) {
-          const m = String(str || "").match(/[?&]invite=([^&#\s]+)/i);
-          if (!m || !m[1]) return "";
-          return cleanInviteCode(m[1]);
-        }
-
-        function buildInviteUrl(code) {
-          const clean = cleanInviteCode(code);
-          const base = getBaseUrl();
-          return clean ? `${base}?invite=${encodeURIComponent(clean)}` : base;
-        }
-
         function captureInviteFromUrl() {
           try {
-            const code = extractInviteCode(window.location.href || "");
-            if (code) {
-              localStorage.setItem(REF_STORAGE_KEY, code);
+            const href = window.location.href || "";
+            const m = href.match(/[?&]invite=([^&#]+)/i);
+            if (m && m[1]) {
+              const code = decodeURIComponent(m[1]).trim();
+              if (code) localStorage.setItem(REF_STORAGE_KEY, code);
               return code;
             }
           } catch (_) {}
-          try {
-            const saved = cleanInviteCode(localStorage.getItem(REF_STORAGE_KEY) || "");
-            if (saved) localStorage.setItem(REF_STORAGE_KEY, saved);
-            return saved;
-          } catch (_) { return ""; }
+          try { return localStorage.getItem(REF_STORAGE_KEY) || ""; } catch (_) { return ""; }
         }
         captureInviteFromUrl();
-
-        function hasMountedAppShell() {
-          const root = document.getElementById("root");
-          if (!root || root.children.length === 0) return false;
-          const txt = document.body ? (document.body.innerText || "") : "";
-          return txt.includes("BST GLOBAL") || txt.includes("ادع الأصدقاء") || txt.includes("أنا");
-        }
-
-        function isInviteFriendsPage() {
-          if (!document.body || !hasMountedAppShell()) return false;
-          const hash = (window.location.hash || "").toLowerCase();
-          if (hash.includes("invite") || hash.includes("friends") || hash.includes("team") || hash.includes("refer")) {
-            return true;
-          }
-          const txt = document.body.innerText || "";
-          const hasInviteMarkers =
-            txt.includes("ادع الأصدقاء") ||
-            txt.includes("رابط الدعوة") ||
-            txt.includes("مكافآت إيداع الفريق") ||
-            txt.includes("اربح عمولة عند إيداع أصدقائك المدعوين");
-          const isDepositOrWithdraw =
-            txt.includes("رقم RIB للدفع") ||
-            txt.includes("تأكيد طلب الإيداع") ||
-            txt.includes("سحب الأموال");
-          return hasInviteMarkers && !isDepositOrWithdraw;
-        }
-
-        function cleanupReferralOutsidePage() {
-          const card = document.getElementById("bst-team-levels-box");
-          if (card && card.parentNode) card.remove();
-        }
 
         function getSelectedWithdrawBank() {
           return BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
@@ -164,8 +102,7 @@
           const oldBar = document.getElementById("bst-rib-switcher");
           if (oldBar && oldBar.parentNode) oldBar.remove();
         }
-
-        function bankLogoSvg(key) {
+                function bankLogoSvg(key) {
           if (key === "wafa") {
             return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="22" height="16" viewBox="0 0 64 32" fill="none"><path d="M6 25L18 8L28 23L38 8L56 25" stroke="#f7c948" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
           }
@@ -174,7 +111,8 @@
           }
           return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="20" height="16" viewBox="0 0 48 28" fill="none"><circle cx="24" cy="7" r="3.5" fill="#f7c948"/><path d="M12 14L24 20L36 14" stroke="#f7c948" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11V24" stroke="#f7c948" stroke-width="4" stroke-linecap="round"/></svg></span>`;
         }
-                function getAvailableBalanceFromDom() {
+
+        function getAvailableBalanceFromDom() {
           const host = document.getElementById("bst-withdraw-clean-root");
           const savedBal = host && host.dataset.bstBalance ? Number(host.dataset.bstBalance) : NaN;
           if (Number.isFinite(savedBal) && savedBal > 0) return savedBal;
@@ -208,6 +146,10 @@
           if (input) input.value = "";
         }
 
+        function openWithdrawBankModal(bankKey) {
+          selectWithdrawBankDirect(bankKey);
+        }
+
         function renderWithdrawCard(force) {
           const host = document.getElementById("bst-withdraw-clean-root");
           if (!host) return;
@@ -221,7 +163,7 @@
           const bankButtonsHtml = BANKS.map((b) => {
             const active = b.key === bank.key;
             return `
-              <button type="button" data-w-bank="${escapeAttr(b.key)}" style="
+              <button type="button" data-w-bank="${b.key}" style="
                 display:flex;align-items:center;justify-content:center;gap:6px;
                 padding:9px 8px;border-radius:10px;cursor:pointer;white-space:nowrap;
                 border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.3)"};
@@ -229,7 +171,7 @@
                 color:${active ? "#f7c948" : "#e7dfc8"};font-size:11px;font-weight:700;
               ">
                 ${bankLogoSvg(b.key)}
-                <span>${escapeAttr(b.label)}</span>
+                <span>${b.label}</span>
               </button>
             `;
           }).join("");
@@ -257,7 +199,7 @@
                 </div>
                 <div style="background:#1d1608;border:1px solid rgba(247,201,72,0.4);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#f7c948;display:inline-flex;align-items:center;gap:6px;">
                   ${bankLogoSvg(bank.key)}
-                  <span>${escapeAttr(bank.label)}</span>
+                  <span>${bank.label}</span>
                 </div>
               </div>
               <div style="background:#191610;border:1px solid rgba(212,175,55,0.22);border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:space-between;">
@@ -277,14 +219,14 @@
                 </div>
               </div>
               <div style="display:grid;gap:6px;">
-                <label for="bst-w-rib-inline" style="font-size:12px;font-weight:700;color:#f7c948;">رقم RIB (${escapeAttr(bank.label)}):</label>
+                <label for="bst-w-rib-inline" style="font-size:12px;font-weight:700;color:#f7c948;">رقم RIB (${bank.label}):</label>
                 <input id="bst-w-rib-inline" type="text" dir="ltr" autocomplete="off" maxlength="34"
-                  value="${escapeAttr(selectedWithdrawRib)}"
-                  placeholder="أدخل رقم RIB الخاص بـ ${escapeAttr(bank.label)}"
+                  value="${selectedWithdrawRib}"
+                  placeholder="أدخل رقم RIB الخاص بـ ${bank.label}"
                   style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid rgba(247,201,72,0.45);background:#0b0a07;color:#f5f1e6;font-size:14px;text-align:left;outline:none;" />
               </div>
               <div style="display:flex;align-items:center;justify-content:space-between;background:#17140e;border-radius:12px;padding:10px 12px;font-size:12px;">
-                <span style="color:#c9bfa6;">ستتلقى عبر ${escapeAttr(bank.label)}</span>
+                <span style="color:#c9bfa6;">ستتلقى عبر ${bank.label}</span>
                 <strong style="color:#34d399;font-size:15px;">${fmt(selectedWithdrawAmount)}</strong>
               </div>
               <button type="button" id="bst-submit-withdraw-btn" style="width:100%;padding:13px;border-radius:999px;border:0;background:linear-gradient(180deg,#f2cf66,#c99b2e);color:#120f06;font-size:15px;font-weight:800;cursor:pointer;">
@@ -309,8 +251,7 @@
             });
           }
         }
-
-        async function submitCleanWithdrawOrder() {
+                async function submitCleanWithdrawOrder() {
           const inlineInput = document.getElementById("bst-w-rib-inline");
           const rib = (inlineInput ? inlineInput.value : selectedWithdrawRib || "").trim();
           selectedWithdrawRib = rib;
@@ -412,7 +353,8 @@
             }
           }
         }
-                function mountCleanWithdrawScreen() {
+
+        function mountCleanWithdrawScreen() {
           if (!document.body) return;
           const text = document.body.innerText || "";
           const isWithdraw = text.includes("سحب الأموال") && !text.includes("رقم RIB للدفع");
@@ -426,6 +368,9 @@
             });
             return;
           }
+
+          const oldBox = document.getElementById("bst-withdraw-banks-box");
+          if (oldBox) oldBox.remove();
 
           const submitWithdrawBtn = Array.from(document.querySelectorAll("button")).find((b) =>
             (b.textContent || "").includes("تأكيد طلب السحب")
@@ -453,6 +398,23 @@
             root.style.margin = "10px 0 16px";
             container.prepend(root);
           }
+
+          document.querySelectorAll("label, div, p, span, input").forEach((el) => {
+            if (el.closest("#bst-withdraw-clean-root, #bst-bank-info-modal")) return;
+            const t = (el.textContent || "").trim();
+            const ph = (el.getAttribute && (el.getAttribute("placeholder") || "")) || "";
+            if (
+              t.includes("رقم حسابك البنكي") ||
+              t.includes("RIB (CIH Bank) لاستلام الأموال") ||
+              ph.includes("RIB")
+            ) {
+              const box = el.closest("div[class*='space-y'], div[class*='rounded'], form > div") || el;
+              if (box && root && !box.contains(root)) {
+                box.style.display = "none";
+                box.setAttribute("data-bst-w-hidden", "1");
+              }
+            }
+          });
 
           renderWithdrawCard(false);
         }
@@ -484,7 +446,7 @@
           const nodes = [];
           let n;
           while ((n = walker.nextNode())) {
-            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-team-levels-box")) continue;
+            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
             const v = n.nodeValue || "";
             if (
               v.includes("تحويل بنكي") ||
@@ -516,8 +478,7 @@
             ripReplacing = false;
           }
         }
-
-        function selectDepositBankDirect(bankKey) {
+                function selectDepositBankDirect(bankKey) {
           const bank = BANKS.find((b) => b.key === bankKey) || BANKS[0];
           selectedDepositBank = bank.key;
 
@@ -540,6 +501,15 @@
           applyBankFormTextsInDom(bank, realRib);
         }
 
+        function openBankDetailsModal(mode, bankKey) {
+          if (!document.body) return;
+          if (mode === "withdraw") {
+            selectWithdrawBankDirect(bankKey);
+            return;
+          }
+          selectDepositBankDirect(bankKey);
+        }
+
         function mountBankSections() {
           removeFloatingSwitcher();
           if (!document.body) return;
@@ -555,11 +525,22 @@
           if (!isDepositView && existingDep) existingDep.remove();
 
           if (isDepositView && (!existingDep || !existingDep.isConnected)) {
+            if (existingDep) existingDep.remove();
             const tabsBar = Array.from(document.querySelectorAll("div, nav")).find((el) => {
               const t = (el.textContent || "").trim();
               return t.includes("الإيداع") && t.includes("سحب الأموال") && el.offsetHeight > 0 && el.offsetHeight < 150;
             });
-            const hostParent = (tabsBar && tabsBar.parentElement) || document.querySelector("#root");
+            const ribEl = Array.from(document.querySelectorAll("div, label, span, p")).find((el) =>
+              (el.textContent || "").includes("رقم RIB للدفع")
+            );
+            const modalBox = ribEl
+              ? ribEl.closest("div[class*='fixed'], div[role='dialog']") || ribEl.parentElement
+              : null;
+            const hostParent =
+              (tabsBar && tabsBar.parentElement) ||
+              (modalBox && modalBox.parentElement) ||
+              document.querySelector("#root");
+
             if (hostParent) {
               const box = document.createElement("div");
               box.id = "bst-deposit-banks-box";
@@ -567,7 +548,7 @@
                 "margin:10px 0 12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative;z-index:20;";
               box.innerHTML = BANKS.map((b) => {
                 const active = b.key === selectedDepositBank;
-                return `<button type="button" data-dep-bank="${escapeAttr(b.key)}" style="background:${active ? "#211a0a" : "#12110e"};border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.28)"};border-radius:12px;padding:10px 6px;color:${active ? "#f7c948" : "#F5F1E6"};font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">${bankLogoSvg(b.key)}<span>${escapeAttr(b.label)}</span></button>`;
+                return `<button type="button" data-dep-bank="${b.key}" style="background:${active ? "#211a0a" : "#12110e"};border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.28)"};border-radius:12px;padding:10px 6px;color:${active ? "#f7c948" : "#F5F1E6"};font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">${bankLogoSvg(b.key)}<span>${b.label}</span></button>`;
               }).join("");
               box.addEventListener("click", (ev) => {
                 ev.preventDefault();
@@ -594,20 +575,6 @@
         window.fetch = async function (input, init) {
           try {
             const url = typeof input === "string" ? input : input?.url || "";
-            const inviteCode = captureInviteFromUrl();
-
-            if (url.includes("/auth/v1/signup") && init?.method === "POST" && typeof init.body === "string" && inviteCode) {
-              const parsed = JSON.parse(init.body);
-              if (parsed && typeof parsed === "object") {
-                parsed.data = {
-                  ...(parsed.data || {}),
-                  invite: inviteCode,
-                  referral_code: inviteCode,
-                };
-                init = { ...init, body: JSON.stringify(parsed) };
-              }
-            }
-
             if (url.includes("/rest/v1/orders") && init?.method === "POST" && typeof init.body === "string") {
               const parsed = JSON.parse(init.body);
               if (parsed && typeof parsed === "object") {
@@ -633,7 +600,8 @@
           } catch (_) {}
           return origFetch(input, init);
         };
-                function showVipBanner(msg, isError, seq) {
+
+        function showVipBanner(msg, isError, seq) {
           if (!document.body) return;
           if (typeof seq === "number" && seq < activeRequestSeq) return;
           let box = document.getElementById("bst-vip-banner");
@@ -675,7 +643,7 @@
         function hideEdgeFunctionWarning() {
           if (!document.body) return;
           document.querySelectorAll("div, p, span").forEach((el) => {
-            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-levels-box, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return;
+            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-invite-fallback")) return;
             if (el.children.length > 2) return;
             const text = (el.textContent || "").trim();
             if (text.includes("Edge Function") && text.includes("تفعيل الباقات")) {
@@ -689,7 +657,7 @@
           const num = target.replace("VIP", "");
           const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const labelEl = els.find((el) => {
-            if (el.closest("#bst-stats-card, #bst-team-levels-box, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return false;
+            if (el.closest("#bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-invite-fallback")) return false;
             const t = (el.textContent || "").trim().toUpperCase().replace(/\s+/g, "");
             return t === target || t === "VIP" + num;
           });
@@ -734,7 +702,7 @@
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
             while ((node = walker.nextNode())) {
-              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-team-levels-box")) continue;
+              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
               if (node.nodeValue && OLD_RIP && node.nodeValue.includes(OLD_RIP)) {
                 node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
               }
@@ -747,15 +715,7 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           const originalWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
           navigator.clipboard.writeText = function (text) {
-            let target = text;
-            if (text === OLD_RIP && latestRip) target = latestRip;
-            const parsedCode = extractInviteCode(text);
-            if (parsedCode) {
-              try { localStorage.setItem(REF_STORAGE_KEY, parsedCode); } catch (_) {}
-              target = buildInviteUrl(parsedCode);
-            } else if ((!text || String(text).includes("invite=")) && isInviteFriendsPage() && window.__BST_INVITE_URL__) {
-              target = window.__BST_INVITE_URL__;
-            }
+            const target = text === OLD_RIP && latestRip ? latestRip : text;
             return originalWriteText(target);
           };
         }
@@ -792,7 +752,7 @@
               const ripObserver = new MutationObserver((mutations) => {
                 const onlyOurs = mutations.every((m) => {
                   const t = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
-                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-levels-box");
+                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback");
                 });
                 if (onlyOurs) return;
                 clearTimeout(mountTimer);
@@ -800,8 +760,6 @@
                   removeFloatingSwitcher();
                   if (!ripReplacing && latestRip) replaceRipInDom(latestRip);
                   mountBankSections();
-                  if (isInviteFriendsPage()) syncReferralTeamCard();
-                  else cleanupReferralOutsidePage();
                 }, 180);
               });
               ripObserver.observe(document.body, { childList: true, subtree: true });
@@ -909,7 +867,7 @@
           if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
           if (daysEl) daysEl.textContent = formatDaysProgress(state, days);
         }
-                function setSingleActivePlan(planCode, serverData) {
+                        function setSingleActivePlan(planCode, serverData) {
           const code = normalizePlanCode(planCode);
           if (!code) return;
           const catalog = VIP_CATALOG[code];
@@ -1016,10 +974,9 @@
 
         async function syncReferralTeamCard() {
           if (!document.body || referralSyncInFlight) return;
-          if (!isInviteFriendsPage()) {
-            cleanupReferralOutsidePage();
-            return;
-          }
+          const root = document.getElementById("root");
+          if (!root || root.children.length === 0) return;
+
           const auth = extractAuthInfo();
           if (!auth || !auth.userId || !auth.token) return;
 
@@ -1033,34 +990,27 @@
               );
               if (pRes.ok) {
                 const rows = await pRes.json();
-                myCode = cleanInviteCode((rows && rows[0] && rows[0].referral_code) || "");
+                myCode = String((rows && rows[0] && rows[0].referral_code) || "").trim();
               }
             } catch (_) {}
 
             if (!myCode) {
               const codeEl = Array.from(document.querySelectorAll("div, span")).find((el) =>
-                !el.closest("#bst-team-levels-box") && /^\d{5,10}$/.test((el.textContent || "").trim())
+                !el.closest("#bst-team-levels-box, #bst-invite-fallback") && /^\d{5,10}$/.test((el.textContent || "").trim())
               );
-              myCode = cleanInviteCode(codeEl ? codeEl.textContent.trim() : auth.userId.slice(0, 8).toUpperCase());
+              myCode = codeEl ? codeEl.textContent.trim() : "";
             }
             if (!myCode) return;
 
             try { localStorage.setItem(REF_STORAGE_KEY, myCode); } catch (_) {}
-            const fullUrl = buildInviteUrl(myCode);
-            window.__BST_INVITE_URL__ = fullUrl;
+            const fullUrl = `${window.location.origin}/#/register?invite=${encodeURIComponent(myCode)}`;
 
-            document.querySelectorAll("input, div, span, a").forEach((el) => {
-              if (el.closest("#bst-team-levels-box")) return;
-              const txt = (el.textContent || "").trim();
-              const val = el.value || "";
-              if (txt.includes("invite=") || txt.includes("#/register") || val.includes("invite=") || val.includes("#/register")) {
-                if (el.tagName === "INPUT") el.value = fullUrl;
-                else el.textContent = fullUrl;
-                el.style.whiteSpace = "nowrap";
-                el.style.overflowX = "auto";
-                el.style.textOverflow = "clip";
-                el.style.direction = "ltr";
-                el.style.maxWidth = "100%";
+            document.querySelectorAll("input").forEach((inp) => {
+              if (inp.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
+              const val = inp.value || "";
+              if (val.includes("#/register?invite=") && val !== fullUrl) {
+                inp.value = fullUrl;
+                inp.style.direction = "ltr";
               }
             });
 
@@ -1068,30 +1018,32 @@
             try {
               const rpc = await callRpc("get_team_stats", { p_user_id: auth.userId }, auth.token);
               if (rpc.ok && rpc.data && typeof rpc.data === "object") {
-                const row = Array.isArray(rpc.data) ? (rpc.data[0] || {}) : rpc.data;
-                stats = { ...stats, ...row };
+                stats = { ...stats, ...rpc.data };
               }
             } catch (_) {}
 
-            const totalMembers =
-              Number(stats.total_count) ||
-              (Number(stats.l1_count || 0) + Number(stats.l2_count || 0) + Number(stats.l3_count || 0));
-
             document.querySelectorAll("button, a").forEach((btn) => {
+              if (btn.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
               if ((btn.textContent || "").includes("عرض الفريق")) {
-                btn.textContent = `عرض الفريق (${totalMembers})`;
+                const nextTxt = `عرض الفريق (${stats.total_count})`;
+                if (btn.textContent !== nextTxt) btn.textContent = nextTxt;
               }
             });
 
+            const anchor = Array.from(document.querySelectorAll("div, section")).find((el) =>
+              !el.closest("#bst-team-levels-box, #bst-invite-fallback") &&
+              (el.textContent || "").includes("اربح عمولة عند إيداع أصدقائك المدعوين")
+            );
+            if (!anchor) return;
+
             let card = document.getElementById("bst-team-levels-box");
-            if (!card) {
+            if (!card || !card.isConnected) {
+              if (card) card.remove();
               card = document.createElement("div");
               card.id = "bst-team-levels-box";
               card.style.cssText =
-                "position:fixed;left:12px;right:12px;bottom:68px;z-index:40;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;";
-            }
-            if (!card.isConnected) {
-              document.body.appendChild(card);
+                "margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;";
+              anchor.appendChild(card);
             }
 
             const sig = JSON.stringify(stats);
@@ -1099,25 +1051,55 @@
             card.dataset.bstRendered = sig;
 
             card.innerHTML = `
-              <div style="background:#14120d;border:1px solid rgba(247,201,72,0.45);border-radius:14px;padding:10px 8px;box-shadow:0 10px 26px rgba(0,0,0,0.6);">
-                <div style="font-size:12px;color:#f7c948;font-weight:700;">L3 (1%)</div>
-                <div style="font-size:16px;font-weight:800;margin-top:4px;color:#f5f1e6;">${Number(stats.l3_count || 0)} عضو</div>
-                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l3_comm || 0).toFixed(2)} د.م</div>
-              </div>
-              <div style="background:#14120d;border:1px solid rgba(247,201,72,0.45);border-radius:14px;padding:10px 8px;box-shadow:0 10px 26px rgba(0,0,0,0.6);">
-                <div style="font-size:12px;color:#f7c948;font-weight:700;">L2 (3%)</div>
-                <div style="font-size:16px;font-weight:800;margin-top:4px;color:#f5f1e6;">${Number(stats.l2_count || 0)} عضو</div>
-                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l2_comm || 0).toFixed(2)} د.م</div>
-              </div>
-              <div style="background:#14120d;border:1px solid rgba(247,201,72,0.45);border-radius:14px;padding:10px 8px;box-shadow:0 10px 26px rgba(0,0,0,0.6);">
+              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
                 <div style="font-size:12px;color:#f7c948;font-weight:700;">L1 (12%)</div>
-                <div style="font-size:16px;font-weight:800;margin-top:4px;color:#f5f1e6;">${Number(stats.l1_count || 0)} عضو</div>
-                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l1_comm || 0).toFixed(2)} د.م</div>
+                <div style="font-size:15px;font-weight:800;margin-top:4px;">${stats.l1_count} عضو</div>
+                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l1_comm).toFixed(2)} د.م</div>
+              </div>
+              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
+                <div style="font-size:12px;color:#f7c948;font-weight:700;">L2 (3%)</div>
+                <div style="font-size:15px;font-weight:800;margin-top:4px;">${stats.l2_count} عضو</div>
+                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l2_comm).toFixed(2)} د.م</div>
+              </div>
+              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
+                <div style="font-size:12px;color:#f7c948;font-weight:700;">L3 (1%)</div>
+                <div style="font-size:15px;font-weight:800;margin-top:4px;">${stats.l3_count} عضو</div>
+                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l3_comm).toFixed(2)} د.م</div>
               </div>
             `;
           } finally {
             referralSyncInFlight = false;
           }
+        }
+
+        function mountInviteFallbackIfNeeded() {
+          if (!document.body) return;
+          const root = document.getElementById("root");
+          const hasReactContent = Boolean(root && root.children && root.children.length > 0);
+          const existing = document.getElementById("bst-invite-fallback");
+          const inviteCode = captureInviteFromUrl();
+          const isInviteRoute = (window.location.hash || "").includes("register") || Boolean(inviteCode);
+
+          if (hasReactContent || !isInviteRoute) {
+            if (existing) existing.remove();
+            return;
+          }
+
+          if (existing) return;
+          const box = document.createElement("div");
+          box.id = "bst-invite-fallback";
+          box.style.cssText =
+            "min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#08080A;color:#F5F1E6;";
+          box.innerHTML = `
+            <div style="width:100%;max-width:420px;background:#141311;border:1px solid rgba(247,201,72,0.4);border-radius:18px;padding:20px;display:grid;gap:12px;text-align:center;">
+              <div style="font-size:18px;font-weight:800;color:#f7c948;">BST global</div>
+              <div style="font-size:13px;color:#d6c79c;">تم حفظ رمز الدعوة تلقائياً: <strong dir="ltr" style="color:#34d399;">${inviteCode || "—"}</strong></div>
+              <a href="./" style="display:block;padding:12px;border-radius:999px;background:linear-gradient(180deg,#f2cf66,#c99b2e);color:#120f06;font-weight:800;text-decoration:none;">
+                الانتقال إلى صفحة التسجيل والدخول
+              </a>
+            </div>
+          `;
+          document.body.appendChild(box);
         }
 
         window.buyVipPackage = async function buyVipPackage(btn, explicitPlanCode) {
@@ -1236,15 +1218,15 @@
           syncRip();
           mountBankSections();
           syncVipFromDatabase(true);
-          if (isInviteFriendsPage()) syncReferralTeamCard();
-          else cleanupReferralOutsidePage();
+          syncReferralTeamCard();
           hideEdgeFunctionWarning();
           applyCatalogDisplayOverrides();
+          setTimeout(mountInviteFallbackIfNeeded, 2400);
         }
 
         document.addEventListener("click", (ev) => {
           const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-team-levels-box")) {
+          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) {
             const btnText = (btn.textContent || "").trim();
             const isVipActivate = /^تفعيل(\s|$)/i.test(btnText) && !/(إيداع|سحب|طلب|تأكيد|نسخ|رفع|وصل)/i.test(btnText) && Boolean(detectPlanFromElement(btn));
             if (isVipActivate) {
@@ -1259,8 +1241,7 @@
           setTimeout(() => {
             mountBankSections();
             mountStatsOnce();
-            if (isInviteFriendsPage()) syncReferralTeamCard();
-            else cleanupReferralOutsidePage();
+            syncReferralTeamCard();
           }, 220);
         }, true);
 
@@ -1273,20 +1254,15 @@
               mountCleanWithdrawScreen();
             }
             mountBankSections();
-            if (isInviteFriendsPage()) {
+            if (txt.includes("رابط الدعوة") || txt.includes("عرض الفريق")) {
               syncReferralTeamCard();
-            } else {
-              cleanupReferralOutsidePage();
             }
           } catch (_) {}
         }, 600);
 
         window.addEventListener("hashchange", () => {
           captureInviteFromUrl();
-          cleanupReferralOutsidePage();
-          setTimeout(() => {
-            if (isInviteFriendsPage()) syncReferralTeamCard();
-          }, 300);
+          setTimeout(mountInviteFallbackIfNeeded, 1800);
         });
 
         window.addEventListener("DOMContentLoaded", () => {
