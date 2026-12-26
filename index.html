@@ -43,7 +43,8 @@
         const createVipCatalogEntry = (level, price) => {
           const dailyProfit = price * DAILY_PROFIT_RATE;
           const days = 100;
-          return { level, label: `VIP ${level}`, price, dailyProfit, days, total30: dailyProfit * days };
+          const total100 = dailyProfit * days;
+          return { level, label: `VIP ${level}`, price, dailyProfit, days, total100 };
         };
         const VIP_CATALOG = {
           VIP1: createVipCatalogEntry(1, 200),
@@ -55,6 +56,9 @@
           VIP7: createVipCatalogEntry(7, 25000),
           VIP8: createVipCatalogEntry(8, 30000),
         };
+
+        const WITHDRAW_AMOUNTS = [50, 200, 500, 1000, 2500, 4500, 7000, 10000, 15000, 25000, 30000];
+        window.__BST_WITHDRAW_AMOUNTS__ = WITHDRAW_AMOUNTS;
 
         const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
 
@@ -151,7 +155,46 @@
             </div>
           `;
         }
-                        function fillDepositFormBank(bankObj) {
+                function applyWithdrawAmountsInDom() {
+          if (!document.body) return;
+          const isWithdrawScreen =
+            (document.body.innerText || "").includes("سحب الأموال") ||
+            Array.from(document.querySelectorAll("button, div, span")).some((el) =>
+              /سحب/.test((el.textContent || "").trim())
+            );
+          if (!isWithdrawScreen) return;
+
+          const presetButtons = Array.from(document.querySelectorAll("button")).filter((btn) => {
+            if (btn.closest("#bst-deposit-banks-box, #bst-withdraw-banks-box, #bst-bank-info-modal, #bst-team-card")) return false;
+            const txt = (btn.textContent || "").replace(/\s+/g, " ").trim();
+            return /^(?:\d+(?:[.,]\d+)?)\s*(?:د\.م|درهم)?$/.test(txt) && Number(txt.replace(/[^\d.]/g, "")) > 0;
+          });
+
+          if (presetButtons.length >= 3) {
+            presetButtons.forEach((btn, idx) => {
+              const val = WITHDRAW_AMOUNTS[idx];
+              if (val === undefined) {
+                btn.style.display = "none";
+                return;
+              }
+              btn.style.display = "";
+              btn.textContent = `${val} د.م`;
+              btn.setAttribute("data-withdraw-amount", String(val));
+            });
+          }
+
+          const selects = Array.from(document.querySelectorAll("select"));
+          selects.forEach((sel) => {
+            const optionValues = Array.from(sel.options).map((o) => Number(String(o.value).replace(/[^\d.]/g, "")));
+            const looksLikeWithdrawSelect = optionValues.some((n) => [50, 100, 200, 500, 1000].includes(n));
+            if (!looksLikeWithdrawSelect) return;
+            sel.innerHTML = WITHDRAW_AMOUNTS.map(
+              (amt) => `<option value="${amt}">${amt} د.م</option>`
+            ).join("");
+          });
+        }
+
+        function fillDepositFormBank(bankObj) {
           if (!bankObj) return;
           const inputs = Array.from(document.querySelectorAll("input, textarea"));
           inputs.forEach((inp) => {
@@ -268,7 +311,7 @@
               </div>
               <div style="background:#15120c;border:1px solid rgba(247,201,72,0.25);border-radius:14px;padding:12px;display:grid;gap:6px;font-size:12px;color:#e7dfc8;">
                 <div style="display:flex;justify-content:space-between;"><span>البنك:</span><strong style="color:#f7c948;">${bank.label}</strong></div>
-                <div style="display:flex;justify-content:space-between;"><span>الحد الأدنى / الأقصى:</span><strong>100 / 50000 د.م</strong></div>
+                <div style="display:flex;justify-content:space-between;"><span>الحد الأدنى / الأقصى:</span><strong>50 / 30000 د.م</strong></div>
                 <div style="display:flex;justify-content:space-between;"><span>ملاحظة:</span><span>أرفق صورة الوصل ورمز العملية في النموذج</span></div>
               </div>
               <button type="button" id="bst-confirm-bank-modal" style="width:100%;padding:11px;border-radius:12px;border:0;background:#e6c45d;color:#111;font-size:14px;font-weight:700;cursor:pointer;">تأكيد اختيار ${bank.label} والانتقال للنموذج</button>
@@ -332,8 +375,10 @@
               lastWitSig = sig;
             }
           }
+          applyWithdrawAmountsInDom();
         }
-                        function findDepositTopAnchor() {
+
+        function findDepositTopAnchor() {
           const candidates = Array.from(document.querySelectorAll("div, section, article, form"));
           const depositHeading = candidates.find((el) => {
             const txt = (el.textContent || "").trim();
@@ -427,8 +472,7 @@
           const activeRib = RIB_MAP[selectedDepositBank] || latestRip;
           if (activeRib) replaceRipInDom(activeRib);
         }
-
-        function captureInviteCode() {
+                function captureInviteCode() {
           try {
             const params = new URLSearchParams(window.location.search);
             let code = (params.get("invite") || params.get("ref") || "").trim();
@@ -557,7 +601,8 @@
             }
           });
         }
-                        function fallbackRefCodeFromUserId(userId) {
+
+        function fallbackRefCodeFromUserId(userId) {
           return String(userId || "").replace(/[^0-9A-Za-z]/g, "").slice(0, 8).toUpperCase();
         }
 
@@ -772,8 +817,7 @@
           } catch (_) {}
           return origFetch(input, init);
         };
-
-        function showVipBanner(msg, isError, seq) {
+                function showVipBanner(msg, isError, seq) {
           if (!document.body) return;
           if (typeof seq === "number" && seq < activeRequestSeq) return;
           let box = document.getElementById("bst-vip-banner");
@@ -865,7 +909,7 @@
                   el.nextElementSibling.textContent = fmt(info.dailyProfit);
                 } else if (txt === "إجمالي 30 يوم" || txt === "إجمالي 90 يوم") {
                   el.textContent = "إجمالي 100 يوم";
-                  if (el.nextElementSibling) el.nextElementSibling.textContent = fmt(info.total30);
+                  if (el.nextElementSibling) el.nextElementSibling.textContent = fmt(info.total100);
                 } else if (txt === "إجمالي 100 يوم" && el.nextElementSibling) {
                   el.nextElementSibling.textContent = fmt(info.total100);
                 }
@@ -885,7 +929,8 @@
             displayObserver.observe(document.body, { childList: true, subtree: true });
           }
         }
-                        function replaceRipInDom(newRip) {
+
+        function replaceRipInDom(newRip) {
           if (!newRip || !document.body || ripReplacing) return;
           ripReplacing = true;
           try {
@@ -1055,7 +1100,7 @@
           const price = Number(catalog.price ?? state.price ?? 0);
           const dailyProfit = Number(catalog.dailyProfit ?? state.dailyProfit ?? 0);
           const days = Number(catalog.days ?? state.days ?? 100);
-          const totalRevenue = Number(catalog.total30 ?? state.totalRevenue ?? dailyProfit * days);
+          const totalRevenue = Number(catalog.total100 ?? state.totalRevenue ?? dailyProfit * days);
           const todayProfit = dailyProfit;
 
           levelEl.textContent = label;
@@ -1083,7 +1128,7 @@
             totalRevenue:
               serverData && serverData.total_revenue !== undefined
                 ? Number(serverData.total_revenue)
-                : catalog.total30,
+                : catalog.total100,
             updatedAt: Date.now(),
           };
 
@@ -1091,8 +1136,7 @@
           saveActivePlan(state);
           renderStatsValues(state);
         }
-
-        async function syncVipFromDatabase(force) {
+                async function syncVipFromDatabase(force) {
           if (dbSyncInFlight || vipPurchaseInFlight) return;
           if (!force && Date.now() - lastPurchaseAt < 4000) return;
           const auth = extractAuthInfo();
