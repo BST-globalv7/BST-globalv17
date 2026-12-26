@@ -304,6 +304,7 @@
               withdraw_bank: bank.label,
               payment_method: bank.label,
               rib,
+              bank_account: rib,
             };
 
             const res = await origFetch(`${SUPABASE_URL}/rest/v1/orders`, {
@@ -582,7 +583,10 @@
                 parsed.payment_method = bankObj.label;
                 if (isWithdraw) {
                   parsed.withdraw_bank = bankObj.label;
-                  if (ribVal) parsed.rib = ribVal;
+                  if (ribVal) {
+                    parsed.rib = ribVal;
+                    if (!parsed.bank_account) parsed.bank_account = ribVal;
+                  }
                 }
                 init = { ...init, body: JSON.stringify(parsed) };
               }
