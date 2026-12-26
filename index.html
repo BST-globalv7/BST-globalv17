@@ -129,8 +129,6 @@
         function cleanupReferralOutsidePage() {
           const card = document.getElementById("bst-team-levels-box");
           if (card && card.parentNode) card.remove();
-          const fallback = document.getElementById("bst-invite-fallback");
-          if (fallback && fallback.parentNode) fallback.remove();
         }
 
         function getSelectedWithdrawBank() {
@@ -162,7 +160,8 @@
           const savedBal = host && host.dataset.bstBalance ? Number(host.dataset.bstBalance) : NaN;
           if (Number.isFinite(savedBal) && savedBal > 0) return savedBal;
           const text = document.body ? (document.body.innerText || "") : "";
-          const m = text.match(/الرصيد المتاح للسحب[:\s]*([0-9,]+(?:\.[0-9]+)?)/i);
+          const m = text.match(/الرصيد المتاح للسحب[:\s]*([0-9,]+(?:\.[0-9]+)?)/i) ||
+                    text.match(/([0-9,]+(?:\.[0-9]+)?)\s*د\.م/);
           if (!m) return 0;
           const n = Number(String(m[1]).replace(/,/g, ""));
           return Number.isFinite(n) ? n : 0;
@@ -188,10 +187,6 @@
           renderWithdrawCard(true);
           const input = document.getElementById("bst-w-rib-inline");
           if (input) input.value = "";
-        }
-
-        function openWithdrawBankModal(bankKey) {
-          selectWithdrawBankDirect(bankKey);
         }
 
         function renderWithdrawCard(force) {
@@ -413,9 +408,6 @@
             return;
           }
 
-          const oldBox = document.getElementById("bst-withdraw-banks-box");
-          if (oldBox) oldBox.remove();
-
           const submitWithdrawBtn = Array.from(document.querySelectorAll("button")).find((b) =>
             (b.textContent || "").includes("تأكيد طلب السحب")
           );
@@ -442,23 +434,6 @@
             root.style.margin = "10px 0 16px";
             container.prepend(root);
           }
-
-          document.querySelectorAll("label, div, p, span, input").forEach((el) => {
-            if (el.closest("#bst-withdraw-clean-root, #bst-bank-info-modal")) return;
-            const t = (el.textContent || "").trim();
-            const ph = (el.getAttribute && (el.getAttribute("placeholder") || "")) || "";
-            if (
-              t.includes("رقم حسابك البنكي") ||
-              t.includes("RIB (CIH Bank) لاستلام الأموال") ||
-              ph.includes("RIB")
-            ) {
-              const box = el.closest("div[class*='space-y'], div[class*='rounded'], form > div") || el;
-              if (box && root && !box.contains(root)) {
-                box.style.display = "none";
-                box.setAttribute("data-bst-w-hidden", "1");
-              }
-            }
-          });
 
           renderWithdrawCard(false);
         }
@@ -490,7 +465,7 @@
           const nodes = [];
           let n;
           while ((n = walker.nextNode())) {
-            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
+            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-team-levels-box")) continue;
             const v = n.nodeValue || "";
             if (
               v.includes("تحويل بنكي") ||
@@ -546,15 +521,6 @@
           applyBankFormTextsInDom(bank, realRib);
         }
 
-        function openBankDetailsModal(mode, bankKey) {
-          if (!document.body) return;
-          if (mode === "withdraw") {
-            selectWithdrawBankDirect(bankKey);
-            return;
-          }
-          selectDepositBankDirect(bankKey);
-        }
-
         function mountBankSections() {
           removeFloatingSwitcher();
           if (!document.body) return;
@@ -570,22 +536,11 @@
           if (!isDepositView && existingDep) existingDep.remove();
 
           if (isDepositView && (!existingDep || !existingDep.isConnected)) {
-            if (existingDep) existingDep.remove();
             const tabsBar = Array.from(document.querySelectorAll("div, nav")).find((el) => {
               const t = (el.textContent || "").trim();
               return t.includes("الإيداع") && t.includes("سحب الأموال") && el.offsetHeight > 0 && el.offsetHeight < 150;
             });
-            const ribEl = Array.from(document.querySelectorAll("div, label, span, p")).find((el) =>
-              (el.textContent || "").includes("رقم RIB للدفع")
-            );
-            const modalBox = ribEl
-              ? ribEl.closest("div[class*='fixed'], div[role='dialog']") || ribEl.parentElement
-              : null;
-            const hostParent =
-              (tabsBar && tabsBar.parentElement) ||
-              (modalBox && modalBox.parentElement) ||
-              document.querySelector("#root");
-
+            const hostParent = (tabsBar && tabsBar.parentElement) || document.querySelector("#root");
             if (hostParent) {
               const box = document.createElement("div");
               box.id = "bst-deposit-banks-box";
@@ -701,7 +656,7 @@
         function hideEdgeFunctionWarning() {
           if (!document.body) return;
           document.querySelectorAll("div, p, span").forEach((el) => {
-            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-invite-fallback")) return;
+            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-levels-box, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return;
             if (el.children.length > 2) return;
             const text = (el.textContent || "").trim();
             if (text.includes("Edge Function") && text.includes("تفعيل الباقات")) {
@@ -715,7 +670,7 @@
           const num = target.replace("VIP", "");
           const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const labelEl = els.find((el) => {
-            if (el.closest("#bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-invite-fallback")) return false;
+            if (el.closest("#bst-stats-card, #bst-team-levels-box, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return false;
             const t = (el.textContent || "").trim().toUpperCase().replace(/\s+/g, "");
             return t === target || t === "VIP" + num;
           });
@@ -760,7 +715,7 @@
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
             while ((node = walker.nextNode())) {
-              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
+              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-team-levels-box")) continue;
               if (node.nodeValue && OLD_RIP && node.nodeValue.includes(OLD_RIP)) {
                 node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
               }
@@ -814,7 +769,7 @@
               const ripObserver = new MutationObserver((mutations) => {
                 const onlyOurs = mutations.every((m) => {
                   const t = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
-                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback");
+                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-levels-box");
                 });
                 if (onlyOurs) return;
                 clearTimeout(mountTimer);
@@ -824,7 +779,7 @@
                   mountBankSections();
                   if (isInviteFriendsPage()) syncReferralTeamCard();
                   else cleanupReferralOutsidePage();
-                }, 220);
+                }, 180);
               });
               ripObserver.observe(document.body, { childList: true, subtree: true });
             }
@@ -1042,9 +997,6 @@
             cleanupReferralOutsidePage();
             return;
           }
-          const root = document.getElementById("root");
-          if (!root || root.children.length === 0) return;
-
           const auth = extractAuthInfo();
           if (!auth || !auth.userId || !auth.token) return;
 
@@ -1064,7 +1016,7 @@
 
             if (!myCode) {
               const codeEl = Array.from(document.querySelectorAll("div, span")).find((el) =>
-                !el.closest("#bst-team-levels-box, #bst-invite-fallback") && /^\d{5,10}$/.test((el.textContent || "").trim())
+                !el.closest("#bst-team-levels-box") && /^\d{5,10}$/.test((el.textContent || "").trim())
               );
               myCode = codeEl ? codeEl.textContent.trim() : auth.userId.slice(0, 8).toUpperCase();
             }
@@ -1074,16 +1026,18 @@
             const fullUrl = buildInviteUrl(myCode);
             window.__BST_INVITE_URL__ = fullUrl;
 
-            document.querySelectorAll("input").forEach((inp) => {
-              if (inp.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
-              const val = (inp.value || "").trim();
-              if (val.includes("invite=") || val.includes("#/register") || inp.dataset.bstInviteInput === "1") {
-                inp.dataset.bstInviteInput = "1";
-                if (inp.value !== fullUrl) {
-                  inp.value = fullUrl;
-                  inp.style.direction = "ltr";
-                  inp.dispatchEvent(new Event("input", { bubbles: true }));
-                }
+            document.querySelectorAll("input, div, span, a").forEach((el) => {
+              if (el.closest("#bst-team-levels-box")) return;
+              const txt = (el.textContent || "").trim();
+              const val = el.value || "";
+              if (txt.includes("invite=") || txt.includes("#/register") || val.includes("invite=") || val.includes("#/register")) {
+                if (el.tagName === "INPUT") el.value = fullUrl;
+                else el.textContent = fullUrl;
+                el.style.whiteSpace = "nowrap";
+                el.style.overflowX = "auto";
+                el.style.textOverflow = "clip";
+                el.style.direction = "ltr";
+                el.style.maxWidth = "100%";
               }
             });
 
@@ -1101,44 +1055,20 @@
               (Number(stats.l1_count || 0) + Number(stats.l2_count || 0) + Number(stats.l3_count || 0));
 
             document.querySelectorAll("button, a").forEach((btn) => {
-              if (btn.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
               if ((btn.textContent || "").includes("عرض الفريق")) {
-                const nextTxt = `عرض الفريق (${totalMembers})`;
-                if (btn.textContent !== nextTxt) btn.textContent = nextTxt;
+                btn.textContent = `عرض الفريق (${totalMembers})`;
               }
             });
-
-            const commissionHeading = Array.from(document.querySelectorAll("div, section, p, h2, h3")).find((el) =>
-              !el.closest("#bst-team-levels-box, #bst-invite-fallback") &&
-              (el.textContent || "").includes("اربح عمولة عند إيداع أصدقائك المدعوين")
-            );
-            const commissionCard = commissionHeading
-              ? (commissionHeading.closest("section, article, div[class*='rounded']") || commissionHeading.parentElement)
-              : null;
-
-            const depositTabBtn = Array.from(document.querySelectorAll("button, a")).find((el) =>
-              (el.textContent || "").trim() === "إيداع"
-            );
-            const depositBar = depositTabBtn
-              ? (depositTabBtn.closest("div[class*='grid'], div[class*='flex']") || depositTabBtn.parentElement)
-              : null;
-
-            if (!commissionCard || !commissionCard.parentElement) return;
 
             let card = document.getElementById("bst-team-levels-box");
             if (!card) {
               card = document.createElement("div");
               card.id = "bst-team-levels-box";
               card.style.cssText =
-                "margin:10px 0 12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;";
+                "position:fixed;left:12px;right:12px;bottom:68px;z-index:40;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;";
             }
-
-            if (depositBar && depositBar.parentElement === commissionCard.parentElement) {
-              if (card.previousElementSibling !== depositBar) {
-                commissionCard.parentElement.insertBefore(card, commissionCard);
-              }
-            } else if (card.nextSibling !== commissionCard) {
-              commissionCard.parentElement.insertBefore(card, commissionCard);
+            if (!card.isConnected) {
+              document.body.appendChild(card);
             }
 
             const sig = JSON.stringify(stats);
@@ -1146,55 +1076,25 @@
             card.dataset.bstRendered = sig;
 
             card.innerHTML = `
-              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
+              <div style="background:#14120d;border:1px solid rgba(247,201,72,0.45);border-radius:14px;padding:10px 8px;box-shadow:0 10px 26px rgba(0,0,0,0.6);">
                 <div style="font-size:12px;color:#f7c948;font-weight:700;">L3 (1%)</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;">${Number(stats.l3_count || 0)} عضو</div>
+                <div style="font-size:16px;font-weight:800;margin-top:4px;color:#f5f1e6;">${Number(stats.l3_count || 0)} عضو</div>
                 <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l3_comm || 0).toFixed(2)} د.م</div>
               </div>
-              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
+              <div style="background:#14120d;border:1px solid rgba(247,201,72,0.45);border-radius:14px;padding:10px 8px;box-shadow:0 10px 26px rgba(0,0,0,0.6);">
                 <div style="font-size:12px;color:#f7c948;font-weight:700;">L2 (3%)</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;">${Number(stats.l2_count || 0)} عضو</div>
+                <div style="font-size:16px;font-weight:800;margin-top:4px;color:#f5f1e6;">${Number(stats.l2_count || 0)} عضو</div>
                 <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l2_comm || 0).toFixed(2)} د.م</div>
               </div>
-              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
+              <div style="background:#14120d;border:1px solid rgba(247,201,72,0.45);border-radius:14px;padding:10px 8px;box-shadow:0 10px 26px rgba(0,0,0,0.6);">
                 <div style="font-size:12px;color:#f7c948;font-weight:700;">L1 (12%)</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;">${Number(stats.l1_count || 0)} عضو</div>
+                <div style="font-size:16px;font-weight:800;margin-top:4px;color:#f5f1e6;">${Number(stats.l1_count || 0)} عضو</div>
                 <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l1_comm || 0).toFixed(2)} د.م</div>
               </div>
             `;
           } finally {
             referralSyncInFlight = false;
           }
-        }
-
-        function mountInviteFallbackIfNeeded() {
-          if (!document.body) return;
-          const root = document.getElementById("root");
-          const hasReactContent = Boolean(root && root.children && root.children.length > 0);
-          const existing = document.getElementById("bst-invite-fallback");
-          const inviteCode = captureInviteFromUrl();
-          const isInviteRoute = (window.location.hash || "").includes("register") || Boolean(inviteCode);
-
-          if (hasReactContent || !isInviteRoute) {
-            if (existing) existing.remove();
-            return;
-          }
-
-          if (existing) return;
-          const box = document.createElement("div");
-          box.id = "bst-invite-fallback";
-          box.style.cssText =
-            "min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#08080A;color:#F5F1E6;";
-          box.innerHTML = `
-            <div style="width:100%;max-width:420px;background:#141311;border:1px solid rgba(247,201,72,0.4);border-radius:18px;padding:20px;display:grid;gap:12px;text-align:center;">
-              <div style="font-size:18px;font-weight:800;color:#f7c948;">BST global</div>
-              <div style="font-size:13px;color:#d6c79c;">تم حفظ رمز الدعوة تلقائياً: <strong dir="ltr" style="color:#34d399;">${escapeAttr(inviteCode || "—")}</strong></div>
-              <a href="./" style="display:block;padding:12px;border-radius:999px;background:linear-gradient(180deg,#f2cf66,#c99b2e);color:#120f06;font-weight:800;text-decoration:none;">
-                الانتقال إلى صفحة التسجيل والدخول
-              </a>
-            </div>
-          `;
-          document.body.appendChild(box);
         }
 
         window.buyVipPackage = async function buyVipPackage(btn, explicitPlanCode) {
@@ -1317,12 +1217,11 @@
           else cleanupReferralOutsidePage();
           hideEdgeFunctionWarning();
           applyCatalogDisplayOverrides();
-          setTimeout(mountInviteFallbackIfNeeded, 2400);
         }
 
         document.addEventListener("click", (ev) => {
           const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) {
+          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-team-levels-box")) {
             const btnText = (btn.textContent || "").trim();
             const isVipActivate = /^تفعيل(\s|$)/i.test(btnText) && !/(إيداع|سحب|طلب|تأكيد|نسخ|رفع|وصل)/i.test(btnText) && Boolean(detectPlanFromElement(btn));
             if (isVipActivate) {
@@ -1363,9 +1262,8 @@
           captureInviteFromUrl();
           cleanupReferralOutsidePage();
           setTimeout(() => {
-            mountInviteFallbackIfNeeded();
             if (isInviteFriendsPage()) syncReferralTeamCard();
-          }, 400);
+          }, 300);
         });
 
         window.addEventListener("DOMContentLoaded", () => {
