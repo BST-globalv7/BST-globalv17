@@ -74,6 +74,22 @@
         let activeRequestSeq = 0;
         let referralSyncInFlight = false;
 
+        function buildCleanInviteUrl(code) {
+          const cleanCode = String(code || "").trim();
+          const base = `${window.location.origin}${window.location.pathname.replace(/\/+$/, "")}/`;
+          return cleanCode ? `${base}?invite=${encodeURIComponent(cleanCode)}` : base;
+        }
+
+        function rewriteInviteUrlIfNeeded(text) {
+          const str = String(text || "");
+          if (!str) return str;
+          const m = str.match(/#\/register\?invite=([^&#\s]+)/i);
+          if (m && m[1]) {
+            return buildCleanInviteUrl(decodeURIComponent(m[1]));
+          }
+          return str;
+        }
+
         function captureInviteFromUrl() {
           try {
             const href = window.location.href || "";
@@ -749,7 +765,8 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           const originalWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
           navigator.clipboard.writeText = function (text) {
-            const target = text === OLD_RIP && latestRip ? latestRip : text;
+            let target = text === OLD_RIP && latestRip ? latestRip : text;
+            target = rewriteInviteUrlIfNeeded(target);
             return originalWriteText(target);
           };
         }
@@ -1037,8 +1054,7 @@
             if (!myCode) return;
 
             try { localStorage.setItem(REF_STORAGE_KEY, myCode); } catch (_) {}
-            const baseUrl = `${window.location.origin}${window.location.pathname.replace(/\/+$/, "")}/`;
-            const fullUrl = `${baseUrl}?invite=${encodeURIComponent(myCode)}`;
+            const fullUrl = buildCleanInviteUrl(myCode);
 
             document.querySelectorAll("input").forEach((inp) => {
               if (inp.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
