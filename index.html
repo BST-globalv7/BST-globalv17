@@ -56,8 +56,7 @@
           VIP7: createVipCatalogEntry(7, 25000),
           VIP8: createVipCatalogEntry(8, 30000),
         };
-
-        const WITHDRAW_AMOUNTS = [50, 200, 500, 1000, 2500, 4500, 7000, 10000, 15000, 25000, 30000];
+                const WITHDRAW_AMOUNTS = [50, 200, 500, 1000, 2500, 4500, 7000, 10000, 15000, 25000, 30000];
         window.__BST_WITHDRAW_AMOUNTS__ = WITHDRAW_AMOUNTS;
 
         const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
@@ -155,7 +154,8 @@
             </div>
           `;
         }
-                        function applyWithdrawAmountsInDom() {
+
+        function applyWithdrawAmountsInDom() {
           if (!document.body) return;
           const isWithdrawScreen =
             (document.body.innerText || "").includes("سحب الأموال") ||
@@ -193,8 +193,7 @@
             ).join("");
           });
         }
-
-        function fillDepositFormBank(bankObj) {
+                function fillDepositFormBank(bankObj) {
           if (!bankObj) return;
           const inputs = Array.from(document.querySelectorAll("input, textarea"));
           inputs.forEach((inp) => {
@@ -353,8 +352,7 @@
             }
           });
         }
-
-        let lastDepSig = "";
+                let lastDepSig = "";
         let lastWitSig = "";
         function syncBankUiInDom() {
           const depBox = document.getElementById("bst-deposit-banks-box");
@@ -472,7 +470,8 @@
           const activeRib = RIB_MAP[selectedDepositBank] || latestRip;
           if (activeRib) replaceRipInDom(activeRib);
         }
-                        function captureInviteCode() {
+
+        function captureInviteCode() {
           try {
             const params = new URLSearchParams(window.location.search);
             let code = (params.get("invite") || params.get("ref") || "").trim();
@@ -537,8 +536,7 @@
           const normalizedPath = basePath.endsWith("/") ? basePath : `${basePath}/`;
           return `${window.location.origin}${normalizedPath}?invite=${encodeURIComponent(code)}`;
         }
-
-        function syncPageInviteDom(code, inviteLink) {
+                function syncPageInviteDom(code, inviteLink) {
           if (!code || !inviteLink) return;
           const labels = Array.from(document.querySelectorAll("div, span, p, label"));
           labels.forEach((el) => {
@@ -697,8 +695,7 @@
           referralSyncedForUser = auth.userId;
           mountReferralCard();
         }
-
-        function mountReferralCard() {
+                function mountReferralCard() {
           if (!document.body) return;
           const existing = document.getElementById("bst-team-card");
 
@@ -817,7 +814,8 @@
           } catch (_) {}
           return origFetch(input, init);
         };
-                        function showVipBanner(msg, isError, seq) {
+
+        function showVipBanner(msg, isError, seq) {
           if (!document.body) return;
           if (typeof seq === "number" && seq < activeRequestSeq) return;
           let box = document.getElementById("bst-vip-banner");
@@ -867,8 +865,7 @@
             }
           });
         }
-
-        function findVipCard(code) {
+                function findVipCard(code) {
           const target = code.toUpperCase();
           const num = target.replace("VIP", "");
           const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
@@ -1164,7 +1161,8 @@
           saveActivePlan(state);
           renderStatsValues(state);
         }
-                        async function syncProfileBalance(auth) {
+
+        async function syncProfileBalance(auth) {
           if (!auth || !auth.token || !auth.userId) return null;
           try {
             const url = `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}&select=balance&limit=1`;
@@ -1480,4 +1478,3 @@
     </script>
   </body>
 </html>
-        
