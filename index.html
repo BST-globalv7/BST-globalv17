@@ -70,6 +70,8 @@
         let countdownStarted = false;
         let dbSyncInFlight = false;
         let vipPurchaseInFlight = false;
+        let orderPostInFlight = false;
+        let lastOrderPostAt = 0;
         let lastPurchaseAt = 0;
         let activeRequestSeq = 0;
         let lastDepSig = "";
@@ -80,8 +82,7 @@
         let cachedTeamList = [];
         let cachedLevelStats = { l1Count: 0, l1Earn: 0, l2Count: 0, l2Earn: 0, l3Count: 0, l3Earn: 0 };
         let referralSyncedForUser = "";
-
-        function loadSavedWithdrawRibs() {
+                function loadSavedWithdrawRibs() {
           const fallback = { barid: "", cih: "", wafa: "" };
           try {
             const raw = localStorage.getItem(WITHDRAW_STORAGE_KEY);
@@ -157,7 +158,18 @@
           );
           if (bankTarget && bankLabel) setReactInputValue(bankTarget, bankLabel);
         }
-                function renderWithdrawSimpleBox() {
+
+        function bankLogoSvg(key) {
+          if (key === "wafa") {
+            return `<svg width="42" height="22" viewBox="0 0 64 32" fill="none" style="margin:0 auto 4px;display:block;"><path d="M6 25L18 8L28 23L38 8L56 25" stroke="#f7c948" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+          }
+          if (key === "cih") {
+            return `<svg width="36" height="22" viewBox="0 0 48 28" fill="none" style="margin:0 auto 4px;display:block;"><path d="M10 9C16 4 30 4 36 9L24 16L10 9Z" fill="#f7c948"/><path d="M12 22C19 17 31 17 38 22" stroke="#f7c948" stroke-width="4.5" stroke-linecap="round"/></svg>`;
+          }
+          return `<svg width="36" height="22" viewBox="0 0 48 28" fill="none" style="margin:0 auto 4px;display:block;"><circle cx="24" cy="7" r="3.5" fill="#f7c948"/><path d="M12 14L24 20L36 14" stroke="#f7c948" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11V24" stroke="#f7c948" stroke-width="4" stroke-linecap="round"/></svg>`;
+        }
+
+        function renderWithdrawSimpleBox() {
           const box = document.getElementById("bst-withdraw-banks-box");
           if (!box) return;
           const currentBank = WITHDRAW_BANKS.find((b) => b.key === selectedWithdrawKey) || WITHDRAW_BANKS[0];
@@ -202,8 +214,7 @@
           box.dataset.bstWitSig = sig;
           renderWithdrawSimpleBox();
         }
-
-        function hideLegacyWithdrawAmountGrid() {
+                function hideLegacyWithdrawAmountGrid() {
           if (!document.body) return;
           const labels = Array.from(document.querySelectorAll("div, p, span, label"));
           const heading = labels.find((el) => {
@@ -283,16 +294,6 @@
           });
         }
 
-        function bankLogoSvg(key) {
-          if (key === "wafa") {
-            return `<svg width="42" height="22" viewBox="0 0 64 32" fill="none" style="margin:0 auto 4px;display:block;"><path d="M6 25L18 8L28 23L38 8L56 25" stroke="#f7c948" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-          }
-          if (key === "cih") {
-            return `<svg width="36" height="22" viewBox="0 0 48 28" fill="none" style="margin:0 auto 4px;display:block;"><path d="M10 9C16 4 30 4 36 9L24 16L10 9Z" fill="#f7c948"/><path d="M12 22C19 17 31 17 38 22" stroke="#f7c948" stroke-width="4.5" stroke-linecap="round"/></svg>`;
-          }
-          return `<svg width="36" height="22" viewBox="0 0 48 28" fill="none" style="margin:0 auto 4px;display:block;"><circle cx="24" cy="7" r="3.5" fill="#f7c948"/><path d="M12 14L24 20L36 14" stroke="#f7c948" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11V24" stroke="#f7c948" stroke-width="4" stroke-linecap="round"/></svg>`;
-        }
-
         function renderBankGridHtml(mode) {
           const ordered = [
             BANKS.find((b) => b.key === "barid"),
@@ -338,8 +339,7 @@
             }
           }
         }
-
-        function findDepositTopAnchor() {
+                function findDepositTopAnchor() {
           const tabsBar = Array.from(document.querySelectorAll("div, nav")).find((el) => {
             const t = (el.textContent || "").trim();
             return t.includes("الإيداع") && t.includes("سحب الأموال") && el.offsetHeight > 0 && el.offsetHeight < 140;
@@ -470,6 +470,56 @@
           const activeRib = RIB_MAP[selectedDepositBank] || latestRip;
           if (activeRib) replaceRipInDom(activeRib);
         }
+
+        const origFetch = window.fetch.bind(window);
+        window.fetch = async function (input, init) {
+          try {
+            const url = typeof input === "string" ? input : input?.url || "";
+            if (url.includes("/rest/v1/orders") && init?.method === "POST" && typeof init.body === "string") {
+              const now = Date.now();
+              if (orderPostInFlight || now - lastOrderPostAt < 4000) {
+                return new Response(JSON.stringify({ message: "تم إرسال الطلب للتو، يرجى الانتظار" }), {
+                  status: 429,
+                  headers: { "Content-Type": "application/json" },
+                });
+              }
+              orderPostInFlight = true;
+              lastOrderPostAt = now;
+
+              const parsed = JSON.parse(init.body);
+              if (parsed && typeof parsed === "object") {
+                const isWithdraw = parsed.type === "withdraw" || parsed.type === "withdrawal";
+                const bankKey = isWithdraw ? selectedWithdrawKey : selectedDepositBank;
+                const bankObj =
+                  BANKS.find((b) => b.key === bankKey) ||
+                  WITHDRAW_BANKS.find((b) => b.key === bankKey) ||
+                  BANKS[0];
+                const ribVal = isWithdraw
+                  ? WITHDRAW_RIB_MAP[bankKey] || parsed.rib || parsed["الحساب البنكي"] || ""
+                  : RIB_MAP[bankKey] || parsed.rib || parsed["الحساب البنكي"] || "";
+                parsed.bank_key = bankKey;
+                parsed.bank_name = bankObj.label;
+                parsed.payment_method = bankObj.label;
+                const savedRef = captureInviteCode();
+                if (savedRef && !parsed.referred_by) {
+                  parsed.referred_by = savedRef;
+                }
+                if (ribVal && isWithdraw && !parsed.rib) {
+                  parsed.rib = ribVal;
+                }
+                init = { ...init, body: JSON.stringify(parsed) };
+              }
+              try {
+                return await origFetch(input, init);
+              } finally {
+                orderPostInFlight = false;
+              }
+            }
+          } catch (_) {
+            orderPostInFlight = false;
+          }
+          return origFetch(input, init);
+        };
                 function captureInviteCode() {
           try {
             const params = new URLSearchParams(window.location.search || "");
@@ -486,7 +536,7 @@
         }
 
         function isInviteTabActive() {
-          const txt = document.body ? (document.body.innerText || "") : "";
+          const txt = document.body ? document.body.innerText || "" : "";
           return txt.includes("رمز الدعوة الخاص بي") || txt.includes("رابط الدعوة");
         }
 
@@ -763,37 +813,6 @@
           const copyCodeBtn = document.getElementById("bst-copy-code-btn");
           if (copyCodeBtn) copyCodeBtn.onclick = function () { copyText(code, this); };
         }
-                const origFetch = window.fetch.bind(window);
-        window.fetch = async function (input, init) {
-          try {
-            const url = typeof input === "string" ? input : input?.url || "";
-            if (url.includes("/rest/v1/orders") && init?.method === "POST" && typeof init.body === "string") {
-              const parsed = JSON.parse(init.body);
-              if (parsed && typeof parsed === "object") {
-                const isWithdraw = parsed.type === "withdraw";
-                const bankKey = isWithdraw ? selectedWithdrawKey : selectedDepositBank;
-                const bankObj = BANKS.find((b) => b.key === bankKey) ||
-                  WITHDRAW_BANKS.find((b) => b.key === bankKey) ||
-                  BANKS[0];
-                const ribVal = isWithdraw
-                  ? (WITHDRAW_RIB_MAP[bankKey] || parsed.rib || parsed["الحساب البنكي"] || "")
-                  : (RIB_MAP[bankKey] || parsed.rib || parsed["الحساب البنكي"] || "");
-                parsed.bank_key = bankKey;
-                parsed.bank_name = bankObj.label;
-                parsed.payment_method = bankObj.label;
-                const savedRef = captureInviteCode();
-                if (savedRef && !parsed.referred_by) {
-                  parsed.referred_by = savedRef;
-                }
-                if (ribVal && isWithdraw && !parsed.rib) {
-                  parsed.rib = ribVal;
-                }
-                init = { ...init, body: JSON.stringify(parsed) };
-              }
-            }
-          } catch (_) {}
-          return origFetch(input, init);
-        };
 
         function showVipBanner(msg, isError, seq) {
           if (!document.body) return;
@@ -1040,8 +1059,7 @@
             }
           } catch (_) {}
         }
-
-        function extractAuthInfo() {
+                function extractAuthInfo() {
           try {
             for (let i = 0; i < localStorage.length; i++) {
               const key = localStorage.key(i);
@@ -1268,7 +1286,8 @@
             }
           }
         };
-                function startResetCountdown() {
+
+        function startResetCountdown() {
           if (countdownStarted) return;
           const el = document.getElementById("bst-reset-timer");
           if (!el) return;
@@ -1292,7 +1311,6 @@
         function mountStatsOnce() {
           if (!document.body) return;
           hideEdgeFunctionWarning();
-          applyCatalogDisplayOverrides();
           mountReferralCard();
           if (document.getElementById("bst-stats-card")) {
             renderStatsValues();
@@ -1365,7 +1383,6 @@
           mountReferralCard();
           syncVipFromDatabase(true);
           hideEdgeFunctionWarning();
-          applyCatalogDisplayOverrides();
           if (typeof window.hideEdgeWarning === "function") window.hideEdgeWarning();
         }
 
@@ -1421,7 +1438,7 @@
                 return;
               }
             }
-            const clickedText = (btn && btn.textContent || "").trim();
+            const clickedText = ((btn && btn.textContent) || "").trim();
             if (clickedText.includes("إيداع")) {
               window.scrollTo({ top: 0, behavior: "instant" });
               syncRip();
@@ -1466,4 +1483,8 @@
         } else {
           start();
         }
-        setTimeout(runInit, 1500
+        setTimeout(runInit, 1500);
+      })();
+    </script>
+  </body>
+</html>
