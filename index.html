@@ -25,8 +25,6 @@
         const STORAGE_KEY = "bst_active_vip_stats_v1";
         const REF_STORAGE_KEY = "bst_referral_code";
 
-        const SUBSCRIPTIONS_TABLES = ["vip_subscriptions", "user_vip_subscriptions", "subscriptions"];
-
         const BANKS = [
           { key: "cih", dbKey: "rib_cih", label: "CIH Bank" },
           { key: "barid", dbKey: "rib_albarid_bank", label: "بريد البنك" },
@@ -74,6 +72,7 @@
         let vipPurchaseInFlight = false;
         let lastPurchaseAt = 0;
         let activeRequestSeq = 0;
+        let referralSyncInFlight = false;
 
         function getSelectedWithdrawBank() {
           return BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
@@ -448,7 +447,7 @@
           const nodes = [];
           let n;
           while ((n = walker.nextNode())) {
-            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card")) continue;
+            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box")) continue;
             const v = n.nodeValue || "";
             if (
               v.includes("تحويل بنكي") ||
@@ -645,7 +644,7 @@
         function hideEdgeFunctionWarning() {
           if (!document.body) return;
           document.querySelectorAll("div, p, span").forEach((el) => {
-            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return;
+            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return;
             if (el.children.length > 2) return;
             const text = (el.textContent || "").trim();
             if (text.includes("Edge Function") && text.includes("تفعيل الباقات")) {
@@ -659,7 +658,7 @@
           const num = target.replace("VIP", "");
           const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const labelEl = els.find((el) => {
-            if (el.closest("#bst-stats-card, #bst-team-card, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return false;
+            if (el.closest("#bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return false;
             const t = (el.textContent || "").trim().toUpperCase().replace(/\s+/g, "");
             return t === target || t === "VIP" + num;
           });
@@ -704,7 +703,7 @@
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
             while ((node = walker.nextNode())) {
-              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card")) continue;
+              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box")) continue;
               if (node.nodeValue && OLD_RIP && node.nodeValue.includes(OLD_RIP)) {
                 node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
               }
@@ -754,7 +753,7 @@
               const ripObserver = new MutationObserver((mutations) => {
                 const onlyOurs = mutations.every((m) => {
                   const t = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
-                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card");
+                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box");
                 });
                 if (onlyOurs) return;
                 clearTimeout(mountTimer);
@@ -974,6 +973,106 @@
           return { ok: res.ok, status: res.status, data };
         }
 
+        async function syncReferralTeamCard() {
+          if (!document.body || referralSyncInFlight) return;
+          const auth = extractAuthInfo();
+          if (!auth || !auth.userId || !auth.token) return;
+
+          referralSyncInFlight = true;
+          try {
+            let myCode = "";
+            try {
+              const pRes = await origFetch(
+                `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}&select=referral_code&limit=1`,
+                { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${auth.token}` } }
+              );
+              if (pRes.ok) {
+                const rows = await pRes.json();
+                myCode = String((rows && rows[0] && rows[0].referral_code) || "").trim();
+              }
+            } catch (_) {}
+
+            if (!myCode) {
+              const codeEl = Array.from(document.querySelectorAll("div, span")).find((el) =>
+                /^\d{5,10}$/.test((el.textContent || "").trim())
+              );
+              myCode = codeEl ? codeEl.textContent.trim() : "";
+            }
+            if (!myCode) return;
+
+            try { localStorage.setItem(REF_STORAGE_KEY, myCode); } catch (_) {}
+            const fullUrl = `${window.location.origin}/#/register?invite=${encodeURIComponent(myCode)}`;
+
+            document.querySelectorAll("input, div, span, a").forEach((el) => {
+              if (el.closest("#bst-team-levels-box")) return;
+              const txt = (el.textContent || "").trim();
+              const val = el.value || "";
+              if (txt.includes("#/register?invite=") || val.includes("#/register?invite=")) {
+                if (el.tagName === "INPUT") el.value = fullUrl;
+                else el.textContent = fullUrl;
+                el.style.whiteSpace = "nowrap";
+                el.style.overflowX = "auto";
+                el.style.textOverflow = "clip";
+                el.style.direction = "ltr";
+                el.style.maxWidth = "100%";
+              }
+            });
+
+            let stats = { l1_count: 0, l2_count: 0, l3_count: 0, total_count: 0, l1_comm: 0, l2_comm: 0, l3_comm: 0 };
+            try {
+              const rpc = await callRpc("get_team_stats", { p_user_id: auth.userId }, auth.token);
+              if (rpc.ok && rpc.data && typeof rpc.data === "object") {
+                stats = { ...stats, ...rpc.data };
+              }
+            } catch (_) {}
+
+            document.querySelectorAll("button, a").forEach((btn) => {
+              if ((btn.textContent || "").includes("عرض الفريق")) {
+                btn.textContent = `عرض الفريق (${stats.total_count})`;
+              }
+            });
+
+            const anchor = Array.from(document.querySelectorAll("div, section")).find((el) =>
+              (el.textContent || "").includes("اربح عمولة عند إيداع أصدقائك المدعوين")
+            );
+            if (!anchor) return;
+
+            let card = document.getElementById("bst-team-levels-box");
+            if (!card || !card.isConnected) {
+              if (card) card.remove();
+              card = document.createElement("div");
+              card.id = "bst-team-levels-box";
+              card.style.cssText =
+                "margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;";
+              anchor.appendChild(card);
+            }
+
+            const sig = JSON.stringify(stats);
+            if (card.dataset.bstRendered === sig) return;
+            card.dataset.bstRendered = sig;
+
+            card.innerHTML = `
+              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
+                <div style="font-size:12px;color:#f7c948;font-weight:700;">L1 (12%)</div>
+                <div style="font-size:15px;font-weight:800;margin-top:4px;">${stats.l1_count} عضو</div>
+                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l1_comm).toFixed(2)} د.م</div>
+              </div>
+              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
+                <div style="font-size:12px;color:#f7c948;font-weight:700;">L2 (3%)</div>
+                <div style="font-size:15px;font-weight:800;margin-top:4px;">${stats.l2_count} عضو</div>
+                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l2_comm).toFixed(2)} د.م</div>
+              </div>
+              <div style="background:#17140d;border:1px solid rgba(247,201,72,0.35);border-radius:12px;padding:10px;">
+                <div style="font-size:12px;color:#f7c948;font-weight:700;">L3 (1%)</div>
+                <div style="font-size:15px;font-weight:800;margin-top:4px;">${stats.l3_count} عضو</div>
+                <div style="font-size:11px;color:#34d399;margin-top:2px;">${Number(stats.l3_comm).toFixed(2)} د.م</div>
+              </div>
+            `;
+          } finally {
+            referralSyncInFlight = false;
+          }
+        }
+
         window.buyVipPackage = async function buyVipPackage(btn, explicitPlanCode) {
           if (vipPurchaseInFlight) return;
           const seq = ++activeRequestSeq;
@@ -1089,13 +1188,14 @@
           syncRip();
           mountBankSections();
           syncVipFromDatabase(true);
+          syncReferralTeamCard();
           hideEdgeFunctionWarning();
           applyCatalogDisplayOverrides();
         }
 
         document.addEventListener("click", (ev) => {
           const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card")) {
+          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box")) {
             const btnText = (btn.textContent || "").trim();
             const isVipActivate = /^تفعيل(\s|$)/i.test(btnText) && !/(إيداع|سحب|طلب|تأكيد|نسخ|رفع|وصل)/i.test(btnText) && Boolean(detectPlanFromElement(btn));
             if (isVipActivate) {
@@ -1110,6 +1210,7 @@
           setTimeout(() => {
             mountBankSections();
             mountStatsOnce();
+            syncReferralTeamCard();
           }, 220);
         }, true);
 
@@ -1122,6 +1223,9 @@
               mountCleanWithdrawScreen();
             }
             mountBankSections();
+            if (txt.includes("رابط الدعوة") || txt.includes("عرض الفريق")) {
+              syncReferralTeamCard();
+            }
           } catch (_) {}
         }, 600);
 
