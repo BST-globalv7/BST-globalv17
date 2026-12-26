@@ -77,16 +77,50 @@
         function captureInviteFromUrl() {
           try {
             const href = window.location.href || "";
-            const m = href.match(/[?&]invite=([^&#]+)/i);
-            if (m && m[1]) {
-              const code = decodeURIComponent(m[1]).trim();
-              if (code) localStorage.setItem(REF_STORAGE_KEY, code);
+            const searchParams = new URLSearchParams(window.location.search || "");
+            const hash = window.location.hash || "";
+            const hashQuery = hash.includes("?") ? hash.split("?")[1] : "";
+            const hashParams = new URLSearchParams(hashQuery);
+
+            let code = (
+              searchParams.get("invite") ||
+              searchParams.get("ref") ||
+              hashParams.get("invite") ||
+              hashParams.get("ref") ||
+              ""
+            ).trim();
+
+            if (!code) {
+              const m = href.match(/[?&#/](?:invite|ref|register)[=\/]([^&#/?]+)/i);
+              if (m && m[1]) code = decodeURIComponent(m[1]).trim();
+            }
+
+            if (code) {
+              localStorage.setItem(REF_STORAGE_KEY, code);
               return code;
             }
           } catch (_) {}
-          try { return localStorage.getItem(REF_STORAGE_KEY) || ""; } catch (_) { return ""; }
+          try { return (localStorage.getItem(REF_STORAGE_KEY) || "").trim(); } catch (_) { return ""; }
         }
         captureInviteFromUrl();
+
+        function fillInviteInputInDom(code) {
+          if (!code || !document.body) return;
+          const inputs = Array.from(document.querySelectorAll("input"));
+          inputs.forEach((inp) => {
+            if (inp.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
+            const hint = `${inp.name || ""} ${inp.id || ""} ${inp.placeholder || ""} ${inp.getAttribute("aria-label") || ""}`.toLowerCase();
+            if (hint.includes("invite") || hint.includes("ref") || hint.includes("دعوة") || hint.includes("إحالة")) {
+              if (!inp.value || inp.value.trim() !== code) {
+                const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+                if (setter) setter.call(inp, code);
+                else inp.value = code;
+                inp.dispatchEvent(new Event("input", { bubbles: true }));
+                inp.dispatchEvent(new Event("change", { bubbles: true }));
+              }
+            }
+          });
+        }
 
         function getSelectedWithdrawBank() {
           return BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
@@ -867,7 +901,7 @@
           if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
           if (daysEl) daysEl.textContent = formatDaysProgress(state, days);
         }
-                        function setSingleActivePlan(planCode, serverData) {
+                function setSingleActivePlan(planCode, serverData) {
           const code = normalizePlanCode(planCode);
           if (!code) return;
           const catalog = VIP_CATALOG[code];
@@ -1003,12 +1037,13 @@
             if (!myCode) return;
 
             try { localStorage.setItem(REF_STORAGE_KEY, myCode); } catch (_) {}
-            const fullUrl = `${window.location.origin}/#/register?invite=${encodeURIComponent(myCode)}`;
+            const baseUrl = `${window.location.origin}${window.location.pathname.replace(/\/+$/, "")}/`;
+            const fullUrl = `${baseUrl}?invite=${encodeURIComponent(myCode)}`;
 
             document.querySelectorAll("input").forEach((inp) => {
               if (inp.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
               const val = inp.value || "";
-              if (val.includes("#/register?invite=") && val !== fullUrl) {
+              if ((val.includes("#/register?invite=") || val.includes("?invite=")) && val !== fullUrl) {
                 inp.value = fullUrl;
                 inp.style.direction = "ltr";
               }
@@ -1080,12 +1115,19 @@
           const inviteCode = captureInviteFromUrl();
           const isInviteRoute = (window.location.hash || "").includes("register") || Boolean(inviteCode);
 
-          if (hasReactContent || !isInviteRoute) {
+          if (hasReactContent) {
+            if (existing) existing.remove();
+            fillInviteInputInDom(inviteCode);
+            return;
+          }
+
+          if (!isInviteRoute) {
             if (existing) existing.remove();
             return;
           }
 
           if (existing) return;
+          const targetHref = inviteCode ? `./?invite=${encodeURIComponent(inviteCode)}` : "./";
           const box = document.createElement("div");
           box.id = "bst-invite-fallback";
           box.style.cssText =
@@ -1094,7 +1136,7 @@
             <div style="width:100%;max-width:420px;background:#141311;border:1px solid rgba(247,201,72,0.4);border-radius:18px;padding:20px;display:grid;gap:12px;text-align:center;">
               <div style="font-size:18px;font-weight:800;color:#f7c948;">BST global</div>
               <div style="font-size:13px;color:#d6c79c;">تم حفظ رمز الدعوة تلقائياً: <strong dir="ltr" style="color:#34d399;">${inviteCode || "—"}</strong></div>
-              <a href="./" style="display:block;padding:12px;border-radius:999px;background:linear-gradient(180deg,#f2cf66,#c99b2e);color:#120f06;font-weight:800;text-decoration:none;">
+              <a href="${targetHref}" style="display:block;padding:12px;border-radius:999px;background:linear-gradient(180deg,#f2cf66,#c99b2e);color:#120f06;font-weight:800;text-decoration:none;">
                 الانتقال إلى صفحة التسجيل والدخول
               </a>
             </div>
@@ -1213,7 +1255,7 @@
         }
 
         function runInit() {
-          captureInviteFromUrl();
+          const code = captureInviteFromUrl();
           removeFloatingSwitcher();
           syncRip();
           mountBankSections();
@@ -1221,6 +1263,7 @@
           syncReferralTeamCard();
           hideEdgeFunctionWarning();
           applyCatalogDisplayOverrides();
+          fillInviteInputInDom(code);
           setTimeout(mountInviteFallbackIfNeeded, 2400);
         }
 
@@ -1242,6 +1285,7 @@
             mountBankSections();
             mountStatsOnce();
             syncReferralTeamCard();
+            fillInviteInputInDom(captureInviteFromUrl());
           }, 220);
         }, true);
 
@@ -1257,6 +1301,7 @@
             if (txt.includes("رابط الدعوة") || txt.includes("عرض الفريق")) {
               syncReferralTeamCard();
             }
+            fillInviteInputInDom(captureInviteFromUrl());
           } catch (_) {}
         }, 600);
 
