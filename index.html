@@ -74,6 +74,20 @@
         let activeRequestSeq = 0;
         let referralSyncInFlight = false;
 
+        function captureInviteFromUrl() {
+          try {
+            const href = window.location.href || "";
+            const m = href.match(/[?&]invite=([^&#]+)/i);
+            if (m && m[1]) {
+              const code = decodeURIComponent(m[1]).trim();
+              if (code) localStorage.setItem(REF_STORAGE_KEY, code);
+              return code;
+            }
+          } catch (_) {}
+          try { return localStorage.getItem(REF_STORAGE_KEY) || ""; } catch (_) { return ""; }
+        }
+        captureInviteFromUrl();
+
         function getSelectedWithdrawBank() {
           return BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
         }
@@ -87,21 +101,6 @@
         function removeFloatingSwitcher() {
           const oldBar = document.getElementById("bst-rib-switcher");
           if (oldBar && oldBar.parentNode) oldBar.remove();
-        }
-
-        function copyText(text, btnEl) {
-          if (!text) return;
-          const done = () => {
-            if (!btnEl) return;
-            const prev = btnEl.textContent;
-            btnEl.textContent = "تم النسخ";
-            setTimeout(() => { btnEl.textContent = prev; }, 1400);
-          };
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(done).catch(() => done());
-          } else {
-            done();
-          }
         }
                 function bankLogoSvg(key) {
           if (key === "wafa") {
@@ -447,7 +446,7 @@
           const nodes = [];
           let n;
           while ((n = walker.nextNode())) {
-            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box")) continue;
+            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
             const v = n.nodeValue || "";
             if (
               v.includes("تحويل بنكي") ||
@@ -644,7 +643,7 @@
         function hideEdgeFunctionWarning() {
           if (!document.body) return;
           document.querySelectorAll("div, p, span").forEach((el) => {
-            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return;
+            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-invite-fallback")) return;
             if (el.children.length > 2) return;
             const text = (el.textContent || "").trim();
             if (text.includes("Edge Function") && text.includes("تفعيل الباقات")) {
@@ -658,7 +657,7 @@
           const num = target.replace("VIP", "");
           const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const labelEl = els.find((el) => {
-            if (el.closest("#bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root")) return false;
+            if (el.closest("#bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-invite-fallback")) return false;
             const t = (el.textContent || "").trim().toUpperCase().replace(/\s+/g, "");
             return t === target || t === "VIP" + num;
           });
@@ -703,7 +702,7 @@
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
             while ((node = walker.nextNode())) {
-              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box")) continue;
+              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
               if (node.nodeValue && OLD_RIP && node.nodeValue.includes(OLD_RIP)) {
                 node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
               }
@@ -753,7 +752,7 @@
               const ripObserver = new MutationObserver((mutations) => {
                 const onlyOurs = mutations.every((m) => {
                   const t = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
-                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box");
+                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback");
                 });
                 if (onlyOurs) return;
                 clearTimeout(mountTimer);
@@ -975,6 +974,9 @@
 
         async function syncReferralTeamCard() {
           if (!document.body || referralSyncInFlight) return;
+          const root = document.getElementById("root");
+          if (!root || root.children.length === 0) return;
+
           const auth = extractAuthInfo();
           if (!auth || !auth.userId || !auth.token) return;
 
@@ -994,7 +996,7 @@
 
             if (!myCode) {
               const codeEl = Array.from(document.querySelectorAll("div, span")).find((el) =>
-                /^\d{5,10}$/.test((el.textContent || "").trim())
+                !el.closest("#bst-team-levels-box, #bst-invite-fallback") && /^\d{5,10}$/.test((el.textContent || "").trim())
               );
               myCode = codeEl ? codeEl.textContent.trim() : "";
             }
@@ -1003,18 +1005,12 @@
             try { localStorage.setItem(REF_STORAGE_KEY, myCode); } catch (_) {}
             const fullUrl = `${window.location.origin}/#/register?invite=${encodeURIComponent(myCode)}`;
 
-            document.querySelectorAll("input, div, span, a").forEach((el) => {
-              if (el.closest("#bst-team-levels-box")) return;
-              const txt = (el.textContent || "").trim();
-              const val = el.value || "";
-              if (txt.includes("#/register?invite=") || val.includes("#/register?invite=")) {
-                if (el.tagName === "INPUT") el.value = fullUrl;
-                else el.textContent = fullUrl;
-                el.style.whiteSpace = "nowrap";
-                el.style.overflowX = "auto";
-                el.style.textOverflow = "clip";
-                el.style.direction = "ltr";
-                el.style.maxWidth = "100%";
+            document.querySelectorAll("input").forEach((inp) => {
+              if (inp.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
+              const val = inp.value || "";
+              if (val.includes("#/register?invite=") && val !== fullUrl) {
+                inp.value = fullUrl;
+                inp.style.direction = "ltr";
               }
             });
 
@@ -1027,12 +1023,15 @@
             } catch (_) {}
 
             document.querySelectorAll("button, a").forEach((btn) => {
+              if (btn.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
               if ((btn.textContent || "").includes("عرض الفريق")) {
-                btn.textContent = `عرض الفريق (${stats.total_count})`;
+                const nextTxt = `عرض الفريق (${stats.total_count})`;
+                if (btn.textContent !== nextTxt) btn.textContent = nextTxt;
               }
             });
 
             const anchor = Array.from(document.querySelectorAll("div, section")).find((el) =>
+              !el.closest("#bst-team-levels-box, #bst-invite-fallback") &&
               (el.textContent || "").includes("اربح عمولة عند إيداع أصدقائك المدعوين")
             );
             if (!anchor) return;
@@ -1071,6 +1070,36 @@
           } finally {
             referralSyncInFlight = false;
           }
+        }
+
+        function mountInviteFallbackIfNeeded() {
+          if (!document.body) return;
+          const root = document.getElementById("root");
+          const hasReactContent = Boolean(root && root.children && root.children.length > 0);
+          const existing = document.getElementById("bst-invite-fallback");
+          const inviteCode = captureInviteFromUrl();
+          const isInviteRoute = (window.location.hash || "").includes("register") || Boolean(inviteCode);
+
+          if (hasReactContent || !isInviteRoute) {
+            if (existing) existing.remove();
+            return;
+          }
+
+          if (existing) return;
+          const box = document.createElement("div");
+          box.id = "bst-invite-fallback";
+          box.style.cssText =
+            "min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#08080A;color:#F5F1E6;";
+          box.innerHTML = `
+            <div style="width:100%;max-width:420px;background:#141311;border:1px solid rgba(247,201,72,0.4);border-radius:18px;padding:20px;display:grid;gap:12px;text-align:center;">
+              <div style="font-size:18px;font-weight:800;color:#f7c948;">BST global</div>
+              <div style="font-size:13px;color:#d6c79c;">تم حفظ رمز الدعوة تلقائياً: <strong dir="ltr" style="color:#34d399;">${inviteCode || "—"}</strong></div>
+              <a href="./" style="display:block;padding:12px;border-radius:999px;background:linear-gradient(180deg,#f2cf66,#c99b2e);color:#120f06;font-weight:800;text-decoration:none;">
+                الانتقال إلى صفحة التسجيل والدخول
+              </a>
+            </div>
+          `;
+          document.body.appendChild(box);
         }
 
         window.buyVipPackage = async function buyVipPackage(btn, explicitPlanCode) {
@@ -1184,6 +1213,7 @@
         }
 
         function runInit() {
+          captureInviteFromUrl();
           removeFloatingSwitcher();
           syncRip();
           mountBankSections();
@@ -1191,11 +1221,12 @@
           syncReferralTeamCard();
           hideEdgeFunctionWarning();
           applyCatalogDisplayOverrides();
+          setTimeout(mountInviteFallbackIfNeeded, 2400);
         }
 
         document.addEventListener("click", (ev) => {
           const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box")) {
+          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) {
             const btnText = (btn.textContent || "").trim();
             const isVipActivate = /^تفعيل(\s|$)/i.test(btnText) && !/(إيداع|سحب|طلب|تأكيد|نسخ|رفع|وصل)/i.test(btnText) && Boolean(detectPlanFromElement(btn));
             if (isVipActivate) {
@@ -1228,6 +1259,11 @@
             }
           } catch (_) {}
         }, 600);
+
+        window.addEventListener("hashchange", () => {
+          captureInviteFromUrl();
+          setTimeout(mountInviteFallbackIfNeeded, 1800);
+        });
 
         window.addEventListener("DOMContentLoaded", () => {
           runInit();
