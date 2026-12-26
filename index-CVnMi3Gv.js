@@ -12661,74 +12661,74 @@ var VIP_PACKAGES = [
 	{
 		level: 1,
 		code: "VIP1",
-		price: 100,
+		price: 200,
 		dailyRatePercent: 5,
-		durationDays: 30,
+		durationDays: 100,
 		dailyProfit: 10,
-		totalProfit: 300
+		totalProfit: 1000
 	},
 	{
 		level: 2,
 		code: "VIP2",
-		price: 250,
+		price: 500,
 		dailyRatePercent: 5,
-		durationDays: 30,
+		durationDays: 100,
 		dailyProfit: 25,
-		totalProfit: 750
+		totalProfit: 2500
 	},
 	{
 		level: 3,
 		code: "VIP3",
-		price: 400,
+		price: 1000,
 		dailyRatePercent: 5,
-		durationDays: 30,
-		dailyProfit: 40,
-		totalProfit: 1200
+		durationDays: 100,
+		dailyProfit: 50,
+		totalProfit: 5000
 	},
 	{
 		level: 4,
 		code: "VIP4",
-		price: 750,
+		price: 2500,
 		dailyRatePercent: 5,
-		durationDays: 30,
-		dailyProfit: 75,
-		totalProfit: 2250
+		durationDays: 100,
+		dailyProfit: 125,
+		totalProfit: 12500
 	},
 	{
 		level: 5,
 		code: "VIP5",
-		price: 1e3,
+		price: 5000,
 		dailyRatePercent: 5,
-		durationDays: 30,
-		dailyProfit: 100,
-		totalProfit: 3e3
+		durationDays: 100,
+		dailyProfit: 250,
+		totalProfit: 25000
 	},
 	{
 		level: 6,
 		code: "VIP6",
-		price: 1500,
+		price: 10000,
 		dailyRatePercent: 5,
-		durationDays: 30,
-		dailyProfit: 150,
-		totalProfit: 4500
+		durationDays: 100,
+		dailyProfit: 500,
+		totalProfit: 50000
 	},
 	{
 		level: 7,
 		code: "VIP7",
-		price: 2e3,
+		price: 25000,
 		dailyRatePercent: 5,
-		durationDays: 30,
-		dailyProfit: 200,
-		totalProfit: 6e3
+		durationDays: 100,
+		dailyProfit: 1250,
+		totalProfit: 125000
 	},
 	{
 		level: 8,
 		code: "VIP8",
-		price: 3e3,
+		price: 30000,
 		dailyRatePercent: 5,
-		durationDays: 30,
-		dailyProfit: 300,
-		totalProfit: 9e3
+		durationDays: 100,
+		dailyProfit: 1500,
+		totalProfit: 150000
 	}
 ];
 function formatCurrency(amount, lang) {
@@ -35724,8 +35724,8 @@ var SAMPLE_WITHDRAWALS = [
 		initial: "M",
 		account: "m***alharbi@gmail.com",
 		vipCode: "VIP8",
-		payoutType: "total30",
-		amount: "+9,000.00",
+		payoutType: "total100",
+		amount: "+150,000.00",
 		currency: "MAD"
 	},
 	{
@@ -35733,8 +35733,8 @@ var SAMPLE_WITHDRAWALS = [
 		initial: "Y",
 		account: "y***bennani@gmail.com",
 		vipCode: "VIP6",
-		payoutType: "total30",
-		amount: "+4,500.00",
+		payoutType: "total100",
+		amount: "+50,000.00",
 		currency: "MAD"
 	},
 	{
@@ -35742,8 +35742,8 @@ var SAMPLE_WITHDRAWALS = [
 		initial: "+",
 		account: "+212****48",
 		vipCode: "VIP5",
-		payoutType: "total30",
-		amount: "+3,000.00",
+		payoutType: "total100",
+		amount: "+25,000.00",
 		currency: "MAD"
 	},
 	{
@@ -35751,8 +35751,8 @@ var SAMPLE_WITHDRAWALS = [
 		initial: "F",
 		account: "f***alaoui@gmail.com",
 		vipCode: "VIP4",
-		payoutType: "total30",
-		amount: "+2,250.00",
+		payoutType: "total100",
+		amount: "+12,500.00",
 		currency: "MAD"
 	},
 	{
@@ -35760,8 +35760,8 @@ var SAMPLE_WITHDRAWALS = [
 		initial: "S",
 		account: "s***idrissi@icloud.com",
 		vipCode: "VIP3",
-		payoutType: "total30",
-		amount: "+1,200.00",
+		payoutType: "total100",
+		amount: "+5,000.00",
 		currency: "MAD"
 	},
 	{
@@ -35769,8 +35769,8 @@ var SAMPLE_WITHDRAWALS = [
 		initial: "A",
 		account: "a***tazii@yahoo.com",
 		vipCode: "VIP2",
-		payoutType: "total30",
-		amount: "+750.00",
+		payoutType: "total100",
+		amount: "+2,500.00",
 		currency: "MAD"
 	},
 	{
@@ -35778,8 +35778,8 @@ var SAMPLE_WITHDRAWALS = [
 		initial: "K",
 		account: "k***amrani@gmail.com",
 		vipCode: "VIP1",
-		payoutType: "total30",
-		amount: "+300.00",
+		payoutType: "total100",
+		amount: "+1,000.00",
 		currency: "MAD"
 	},
 	{
@@ -35788,7 +35788,7 @@ var SAMPLE_WITHDRAWALS = [
 		account: "+212****91",
 		vipCode: "VIP7",
 		payoutType: "daily",
-		amount: "+200.00",
+		amount: "+1,250.00",
 		currency: "MAD"
 	},
 	{
@@ -35797,7 +35797,7 @@ var SAMPLE_WITHDRAWALS = [
 		account: "r***mansouri@gmail.com",
 		vipCode: "VIP5",
 		payoutType: "daily",
-		amount: "+100.00",
+		amount: "+250.00",
 		currency: "MAD"
 	},
 	{
@@ -35806,7 +35806,7 @@ var SAMPLE_WITHDRAWALS = [
 		account: "+212****63",
 		vipCode: "VIP4",
 		payoutType: "daily",
-		amount: "+75.00",
+		amount: "+125.00",
 		currency: "MAD"
 	},
 	{
@@ -35815,7 +35815,7 @@ var SAMPLE_WITHDRAWALS = [
 		account: "+212****17",
 		vipCode: "VIP3",
 		payoutType: "daily",
-		amount: "+40.00",
+		amount: "+50.00",
 		currency: "MAD"
 	}
 ];
@@ -35899,19 +35899,19 @@ var DASHBOARD_COPY = {
 			},
 			{
 				level: "VIP1",
-				requirement: "100 د.م.",
+				requirement: "200 د.م.",
 				dailyOps: "مستوى أول",
 				benefit: "تخصيص خطة المتابعة ومزايا الفريق"
 			},
 			{
 				level: "VIP2",
-				requirement: "250 د.م.",
+				requirement: "500 د.م.",
 				dailyOps: "مستوى متقدم",
 				benefit: "تقارير موسعة وأولوية في الدعم الفني"
 			},
 			{
 				level: "VIP3",
-				requirement: "400 د.م.",
+				requirement: "1,000 د.م.",
 				dailyOps: "مستوى النخبة",
 				benefit: "مدير حساب مخصص ومزايا برنامج الوكلاء"
 			}
@@ -35964,7 +35964,7 @@ var DASHBOARD_COPY = {
 			},
 			vip: {
 				title: "مستويات العضوية VIP",
-				body: ["تبدأ الباقات من VIP1 (100 د.م.) حتى VIP8 (3,000 د.م.) بالدرهم المغربي لمدة 100 يوماً وبمعدل عائد يومي 5%.", "بعد انتهاء الـ 100 يوماً تُغلق الباقة تلقائياً ويلزم إعادة شحن الحساب للتجديد."]
+				body: ["تبدأ الباقات من VIP1 (200 د.م.) حتى VIP8 (30,000 د.م.) بالدرهم المغربي لمدة 100 يوماً وبمعدل عائد يومي 5%.", "بعد انتهاء الـ 100 يوماً تُغلق الباقة تلقائياً ويلزم إعادة شحن الحساب للتجديد."]
 			},
 			activity: {
 				title: "أحدث الأنشطة والمزايا",
@@ -36054,19 +36054,19 @@ var DASHBOARD_COPY = {
 			},
 			{
 				level: "VIP1",
-				requirement: "100 MAD",
+				requirement: "200 MAD",
 				dailyOps: "Level 1",
 				benefit: "Enhanced tracking plan and team tools"
 			},
 			{
 				level: "VIP2",
-				requirement: "250 MAD",
+				requirement: "500 MAD",
 				dailyOps: "Advanced",
 				benefit: "Expanded reports and priority assistance"
 			},
 			{
 				level: "VIP3",
-				requirement: "400 MAD",
+				requirement: "1,000 MAD",
 				dailyOps: "Executive",
 				benefit: "Dedicated account lead and agent perks"
 			}
@@ -36119,7 +36119,7 @@ var DASHBOARD_COPY = {
 			},
 			vip: {
 				title: "VIP Membership Tiers",
-				body: ["Packages range from VIP1 (100 MAD) to VIP8 (3,000 MAD) in Moroccan Dirham for 30 days at a 5% daily rate.", "After 30 days, the package expires automatically and requires recharging to renew."]
+				body: ["Packages range from VIP1 (200 MAD) to VIP8 (30,000 MAD) in Moroccan Dirham for 100 days at a 5% daily rate.", "After 100 days, the package expires automatically and requires recharging to renew."]
 			},
 			activity: {
 				title: "Latest Activity & Perks",
@@ -36737,12 +36737,12 @@ var COPY$3 = {
 	},
 	en: {
 		heading: "VIP Packages & Daily Yield",
-		subheading: `Each package runs for 30 days at 5% daily — credited immediately upon activation and automatically every day at 12:00 AM. Once the term ends, recharge to renew.`,
+		subheading: `Each package runs for 100 days at 5% daily — credited immediately upon activation and automatically every day at 12:00 AM. Once the term ends, recharge to renew.`,
 		currentBalance: "Available Balance",
 		rechargeBtn: "Recharge Account",
 		activeTitle: "Active Package",
 		expiredTitle: "Package Expired",
-		expiredDesc: "Your 30-day package term has ended. Please recharge your account to activate or renew a VIP package.",
+		expiredDesc: "Your 100-day package term has ended. Please recharge your account to activate or renew a VIP package.",
 		dailyProfitLabel: "Daily Yield",
 		daysProgress: "Progress",
 		dayWord: "days",
@@ -36751,9 +36751,9 @@ var COPY$3 = {
 		renewBtn: "Recharge & Renew",
 		priceLabel: "Package Price",
 		durationLabel: "Duration",
-		durationValue: `30 days`,
+		durationValue: `100 days`,
 		dailyRateLabel: "Daily Rate",
-		totalReturnLabel: "30-Day Total",
+		totalReturnLabel: "100-Day Total",
 		activateBtn: "Activate Package",
 		activeBtn: "Active",
 		insufficientError: (price) => `Insufficient balance for this package (${price}). Please recharge first.`,
@@ -38657,7 +38657,7 @@ function DashboardView({ lang, session, onAccountUpdated, onToggleLang, onOpenSu
 																"aria-hidden": "true",
 																children: "·"
 															}),
-															/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: item.payoutType === "total30" ? lang === "ar" ? "أرباح 30 يوم" : "30-day total" : lang === "ar" ? "ربح يومي 5%" : "Daily 5%" }),
+															/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: item.payoutType === "total100" ? lang === "ar" ? "أرباح 100 يوم" : "100-day total" : lang === "ar" ? "ربح يومي 5%" : "Daily 5%" }),
 															/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 																"aria-hidden": "true",
 																children: "·"
