@@ -38,15 +38,22 @@
         let selectedDepositBank = "cih";
         let selectedWithdrawBank = "cih";
 
+        const DAILY_PROFIT_RATE = 0.05;
+        const DAILY_PROFIT_LABEL = `${DAILY_PROFIT_RATE * 100}%`;
+        const createVipCatalogEntry = (level, price) => {
+          const dailyProfit = price * DAILY_PROFIT_RATE;
+          const days = 100;
+          return { level, label: `VIP ${level}`, price, dailyProfit, days, total30: dailyProfit * days };
+        };
         const VIP_CATALOG = {
-          VIP1: { level: 1, label: "VIP 1", price: 200, dailyProfit: 10, days: 100, total30: 1000 },
-          VIP2: { level: 2, label: "VIP 2", price: 500, dailyProfit: 25, days: 100, total30: 2500 },
-          VIP3: { level: 3, label: "VIP 3", price: 1000, dailyProfit: 50, days: 100, total30: 5000 },
-          VIP4: { level: 4, label: "VIP 4", price: 2500, dailyProfit: 125, days: 100, total30: 12500 },
-          VIP5: { level: 5, label: "VIP 5", price: 5000, dailyProfit: 250, days: 100, total30: 25000 },
-          VIP6: { level: 6, label: "VIP 6", price: 10000, dailyProfit: 500, days: 100, total30: 50000 },
-          VIP7: { level: 7, label: "VIP 7", price: 25000, dailyProfit: 1250, days: 100, total30: 125000 },
-          VIP8: { level: 8, label: "VIP 8", price: 30000, dailyProfit: 1500, days: 100, total30: 150000 },
+          VIP1: createVipCatalogEntry(1, 200),
+          VIP2: createVipCatalogEntry(2, 500),
+          VIP3: createVipCatalogEntry(3, 1000),
+          VIP4: createVipCatalogEntry(4, 2500),
+          VIP5: createVipCatalogEntry(5, 5000),
+          VIP6: createVipCatalogEntry(6, 10000),
+          VIP7: createVipCatalogEntry(7, 25000),
+          VIP8: createVipCatalogEntry(8, 30000),
         };
 
         const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
@@ -850,7 +857,11 @@
               rows.forEach((el) => {
                 if (el.children.length > 0) return;
                 const txt = (el.textContent || "").trim();
-                if (txt === "الربح اليومي" && el.nextElementSibling) {
+                if (
+                  /^الربح اليومي(?:\s*(?::\s*)?(?:\(\s*\d+(?:[.,]\d+)?\s*%\s*\)|\d+(?:[.,]\d+)?\s*%))?$/.test(txt) &&
+                  el.nextElementSibling
+                ) {
+                  el.textContent = `الربح اليومي (${DAILY_PROFIT_LABEL})`;
                   el.nextElementSibling.textContent = fmt(info.dailyProfit);
                 } else if (txt === "إجمالي 30 يوم" || txt === "إجمالي 90 يوم") {
                   el.textContent = "إجمالي 100 يوم";
@@ -1029,7 +1040,7 @@
           const state = overrideState || loadActivePlan();
           if (!state || !state.planCode) {
             levelEl.textContent = "VIP 0";
-            if (planMetaEl) planMetaEl.textContent = "المدة: 0 يوم • الربح اليومي: 0.00 د.م";
+            if (planMetaEl) planMetaEl.textContent = `المدة: 0 يوم • الربح اليومي (${DAILY_PROFIT_LABEL}): 0.00 د.م`;
             if (todayEl) todayEl.textContent = "0.00 د.م";
             if (totalEl) totalEl.textContent = "0.00 د.م";
             if (assetsEl) assetsEl.textContent = "0.00 د.م";
@@ -1041,14 +1052,14 @@
           if (!code) return;
           const catalog = VIP_CATALOG[code] || {};
           const label = catalog.label || code;
-          const price = Number(state.price ?? catalog.price ?? 0);
-          const dailyProfit = Number(state.dailyProfit ?? catalog.dailyProfit ?? 0);
+          const price = Number(catalog.price ?? state.price ?? 0);
+          const dailyProfit = Number(catalog.dailyProfit ?? state.dailyProfit ?? 0);
           const days = Number(catalog.days ?? state.days ?? 100);
           const totalRevenue = Number(catalog.total30 ?? state.totalRevenue ?? dailyProfit * days);
-          const todayProfit = Number(state.todayProfit ?? dailyProfit);
+          const todayProfit = dailyProfit;
 
           levelEl.textContent = label;
-          if (planMetaEl) planMetaEl.textContent = `المدة: ${days} يوم • الربح اليومي: ${dailyProfit.toFixed(2)} د.م`;
+          if (planMetaEl) planMetaEl.textContent = `المدة: ${days} يوم • الربح اليومي (${DAILY_PROFIT_LABEL}): ${dailyProfit.toFixed(2)} د.م`;
           if (todayEl) todayEl.textContent = `${todayProfit.toFixed(2)} د.م`;
           if (totalEl) totalEl.textContent = `${totalRevenue.toFixed(2)} د.م`;
           if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
@@ -1245,7 +1256,7 @@
                 <div style="font-size:12px;color:#b8b09c;">المستوى الحالي</div>
                 <div id="bst-vip-level" style="font-size:18px;font-weight:700;color:#e6c45d;margin-top:2px;">VIP 0</div>
               </div>
-              <div id="bst-vip-meta" style="font-size:12px;color:#d6d0c2;text-align:left;">المدة: 0 يوم • الربح اليومي: 0.00 د.م</div>
+              <div id="bst-vip-meta" style="font-size:12px;color:#d6d0c2;text-align:left;">المدة: 0 يوم • الربح اليومي (${DAILY_PROFIT_LABEL}): 0.00 د.م</div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
               <div style="background:#1c1a16;border-radius:12px;padding:12px;">
