@@ -35948,7 +35948,7 @@ var DASHBOARD_COPY = {
 		modals: {
 			deposit: {
 				title: "الإيداع وشحن الحساب",
-				body: ["اشحن رصيد حسابك بالدرهم المغربي (د.م.) لتفعيل باقات VIP1 إلى VIP8 أو لتجديد الباقة بعد انتهاء مدة الـ 30 يوماً."]
+				body: ["اشحن رصيد حسابك بالدرهم المغربي (د.م.) لتفعيل باقات VIP1 إلى VIP8 أو لتجديد الباقة بعد انتهاء مدة الـ 100 يوماً."]
 			},
 			withdraw: {
 				title: "السحب",
@@ -35964,7 +35964,7 @@ var DASHBOARD_COPY = {
 			},
 			vip: {
 				title: "مستويات العضوية VIP",
-				body: ["تبدأ الباقات من VIP1 (100 د.م.) حتى VIP8 (3,000 د.م.) بالدرهم المغربي لمدة 30 يوماً وبمعدل عائد يومي 10%.", "بعد انتهاء الـ 30 يوماً تُغلق الباقة تلقائياً ويلزم إعادة شحن الحساب للتجديد."]
+				body: ["تبدأ الباقات من VIP1 (100 د.م.) حتى VIP8 (3,000 د.م.) بالدرهم المغربي لمدة 100 يوماً وبمعدل عائد يومي 5%.", "بعد انتهاء الـ 100 يوماً تُغلق الباقة تلقائياً ويلزم إعادة شحن الحساب للتجديد."]
 			},
 			activity: {
 				title: "أحدث الأنشطة والمزايا",
@@ -36119,7 +36119,7 @@ var DASHBOARD_COPY = {
 			},
 			vip: {
 				title: "VIP Membership Tiers",
-				body: ["Packages range from VIP1 (100 MAD) to VIP8 (3,000 MAD) in Moroccan Dirham for 30 days at a 10% daily rate.", "After 30 days, the package expires automatically and requires recharging to renew."]
+				body: ["Packages range from VIP1 (100 MAD) to VIP8 (3,000 MAD) in Moroccan Dirham for 30 days at a 5% daily rate.", "After 30 days, the package expires automatically and requires recharging to renew."]
 			},
 			activity: {
 				title: "Latest Activity & Perks",
@@ -36713,12 +36713,12 @@ function InviteView({ lang, account, onOpenDeposit }) {
 var COPY$3 = {
 	ar: {
 		heading: "باقات VIP والربح اليومي",
-		subheading: `مدة كل باقة 30 يوماً بمعدل عائد 10% يُضاف فوراً عند الاشتراك ثم تلقائياً كل يوم عند الساعة 12:00 صباحاً. عند انتهاء المدة يلزم إعادة شحن الحساب للتجديد.`,
+		subheading: `مدة كل باقة 100 يوماً بمعدل عائد 5% يُضاف فوراً عند الاشتراك ثم تلقائياً كل يوم عند الساعة 12:00 صباحاً. عند انتهاء المدة يلزم إعادة شحن الحساب للتجديد.`,
 		currentBalance: "الرصيد المتاح",
 		rechargeBtn: "شحن الحساب",
 		activeTitle: "الباقة النشطة حالياً",
 		expiredTitle: "انتهت مدة الباقة",
-		expiredDesc: "لقد اكتملت مدة الـ 30 يوماً الخاصة بباقتك. لإعادة تفعيل الباقة والاستمرار، يرجى إعادة شحن حسابك ثم اختيار الباقة.",
+		expiredDesc: "لقد اكتملت مدة الـ 100 يوماً الخاصة بباقتك. لإعادة تفعيل الباقة والاستمرار، يرجى إعادة شحن حسابك ثم اختيار الباقة.",
 		dailyProfitLabel: "الربح اليومي",
 		daysProgress: "التقدم",
 		dayWord: "يوم",
@@ -36727,9 +36727,9 @@ var COPY$3 = {
 		renewBtn: "إعادة شحن الحساب وتجديد الباقة",
 		priceLabel: "سعر الباقة",
 		durationLabel: "المدة",
-		durationValue: `30 يوماً`,
+		durationValue: `100 يوماً`,
 		dailyRateLabel: "النسبة اليومية",
-		totalReturnLabel: "إجمالي 30 يوم",
+		totalReturnLabel: "إجمالي 100 يوم",
 		activateBtn: "تفعيل الباقة",
 		activeBtn: "نشطة الآن",
 		insufficientError: (price) => `رصيدك غير كافٍ لتفعيل هذه الباقة (${price}). يرجى شحن حسابك أولاً.`,
@@ -36737,7 +36737,7 @@ var COPY$3 = {
 	},
 	en: {
 		heading: "VIP Packages & Daily Yield",
-		subheading: `Each package runs for 30 days at 10% daily — credited immediately upon activation and automatically every day at 12:00 AM. Once the term ends, recharge to renew.`,
+		subheading: `Each package runs for 30 days at 5% daily — credited immediately upon activation and automatically every day at 12:00 AM. Once the term ends, recharge to renew.`,
 		currentBalance: "Available Balance",
 		rechargeBtn: "Recharge Account",
 		activeTitle: "Active Package",
@@ -38536,7 +38536,7 @@ function DashboardView({ lang, session, onAccountUpdated, onToggleLang, onOpenSu
 												}),
 												session.activePackage && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 													className: `mt-1.5 text-xs font-semibold ${session.activePackage.status === "expired" ? "text-[#FCA5A5]" : "text-[#34D399]"}`,
-													children: session.activePackage.status === "expired" ? lang === "ar" ? `انتهت مدة باقة ${session.activePackage.code} — يرجى إعادة الشحن` : `${session.activePackage.code} expired — please recharge` : lang === "ar" ? `${session.activePackage.code} نشطة · ${session.activePackage.daysClaimed}/${session.activePackage.durationDays} يوم (10% يومياً)` : `${session.activePackage.code} active · ${session.activePackage.daysClaimed}/${session.activePackage.durationDays} days (10%/day)`
+													children: session.activePackage.status === "expired" ? lang === "ar" ? `انتهت مدة باقة ${session.activePackage.code} — يرجى إعادة الشحن` : `${session.activePackage.code} expired — please recharge` : lang === "ar" ? `${session.activePackage.code} نشطة · ${session.activePackage.daysClaimed}/${session.activePackage.durationDays} يوم (5% يومياً)` : `${session.activePackage.code} active · ${session.activePackage.daysClaimed}/${session.activePackage.durationDays} days (5%/day)`
 												})
 											] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 												type: "button",
@@ -38657,7 +38657,7 @@ function DashboardView({ lang, session, onAccountUpdated, onToggleLang, onOpenSu
 																"aria-hidden": "true",
 																children: "·"
 															}),
-															/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: item.payoutType === "total30" ? lang === "ar" ? "أرباح 30 يوم" : "30-day total" : lang === "ar" ? "ربح يومي 10%" : "Daily 10%" }),
+															/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: item.payoutType === "total30" ? lang === "ar" ? "أرباح 30 يوم" : "30-day total" : lang === "ar" ? "ربح يومي 5%" : "Daily 5%" }),
 															/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 																"aria-hidden": "true",
 																children: "·"
