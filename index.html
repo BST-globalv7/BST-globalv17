@@ -61,6 +61,7 @@
         };
 
         const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
+        const escapeAttr = (s) => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
         let latestRip = "";
         let ripObserverStarted = false;
@@ -74,13 +75,24 @@
         let activeRequestSeq = 0;
         let referralSyncInFlight = false;
 
+        function buildInviteUrl(code) {
+          const clean = String(code || "").trim();
+          const base = `${window.location.origin}${window.location.pathname.replace(/\/[^/]*$/, "/")}`;
+          return clean ? `${base}?invite=${encodeURIComponent(clean)}` : base;
+        }
+
         function captureInviteFromUrl() {
           try {
             const href = window.location.href || "";
             const m = href.match(/[?&]invite=([^&#]+)/i);
             if (m && m[1]) {
               const code = decodeURIComponent(m[1]).trim();
-              if (code) localStorage.setItem(REF_STORAGE_KEY, code);
+              if (code) {
+                localStorage.setItem(REF_STORAGE_KEY, code);
+                if (window.location.hash && window.location.hash.includes("register")) {
+                  window.history.replaceState(null, "", buildInviteUrl(code));
+                }
+              }
               return code;
             }
           } catch (_) {}
@@ -102,7 +114,7 @@
           const oldBar = document.getElementById("bst-rib-switcher");
           if (oldBar && oldBar.parentNode) oldBar.remove();
         }
-                        function bankLogoSvg(key) {
+                function bankLogoSvg(key) {
           if (key === "wafa") {
             return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="22" height="16" viewBox="0 0 64 32" fill="none"><path d="M6 25L18 8L28 23L38 8L56 25" stroke="#f7c948" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
           }
@@ -114,11 +126,12 @@
 
         function getAvailableBalanceFromDom() {
           const host = document.getElementById("bst-withdraw-clean-root");
-          const savedBal = host && host.dataset.bstBalance ? Number(host.dataset.bstBalance) : NaN;
-          if (Number.isFinite(savedBal) && savedBal > 0) return savedBal;
+          if (host && host.dataset.bstBalance !== undefined) {
+            const savedBal = Number(host.dataset.bstBalance);
+            if (Number.isFinite(savedBal) && savedBal >= 0) return savedBal;
+          }
           const text = document.body ? (document.body.innerText || "") : "";
-          const m = text.match(/الرصيد المتاح للسحب[:\s]*([0-9,]+(?:\.[0-9]+)?)/i) ||
-                    text.match(/([0-9,]+(?:\.[0-9]+)?)\s*د\.م/);
+          const m = text.match(/الرصيد المتاح للسحب[:\s]*([0-9,]+(?:\.[0-9]+)?)/i);
           if (!m) return 0;
           const n = Number(String(m[1]).replace(/,/g, ""));
           return Number.isFinite(n) ? n : 0;
@@ -221,7 +234,6 @@
               <div style="display:grid;gap:6px;">
                 <label for="bst-w-rib-inline" style="font-size:12px;font-weight:700;color:#f7c948;">رقم RIB (${bank.label}):</label>
                 <input id="bst-w-rib-inline" type="text" dir="ltr" autocomplete="off" maxlength="34"
-                  value="${selectedWithdrawRib}"
                   placeholder="أدخل رقم RIB الخاص بـ ${bank.label}"
                   style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid rgba(247,201,72,0.45);background:#0b0a07;color:#f5f1e6;font-size:14px;text-align:left;outline:none;" />
               </div>
@@ -234,6 +246,11 @@
               </button>
             </div>
           `;
+
+          const ribInput = document.getElementById("bst-w-rib-inline");
+          if (ribInput && ribInput.value !== selectedWithdrawRib) {
+            ribInput.value = selectedWithdrawRib;
+          }
 
           if (!host.dataset.bstBound) {
             host.dataset.bstBound = "1";
@@ -251,7 +268,7 @@
             });
           }
         }
-                        async function submitCleanWithdrawOrder() {
+                async function submitCleanWithdrawOrder() {
           const inlineInput = document.getElementById("bst-w-rib-inline");
           const rib = (inlineInput ? inlineInput.value : selectedWithdrawRib || "").trim();
           selectedWithdrawRib = rib;
@@ -478,7 +495,7 @@
             ripReplacing = false;
           }
         }
-                        function selectDepositBankDirect(bankKey) {
+                function selectDepositBankDirect(bankKey) {
           const bank = BANKS.find((b) => b.key === bankKey) || BANKS[0];
           selectedDepositBank = bank.key;
 
@@ -575,6 +592,20 @@
         window.fetch = async function (input, init) {
           try {
             const url = typeof input === "string" ? input : input?.url || "";
+            const inviteCode = captureInviteFromUrl();
+
+            if (url.includes("/auth/v1/signup") && init?.method === "POST" && typeof init.body === "string" && inviteCode) {
+              const parsed = JSON.parse(init.body);
+              if (parsed && typeof parsed === "object") {
+                parsed.data = {
+                  ...(parsed.data || {}),
+                  invite: inviteCode,
+                  referral_code: inviteCode,
+                };
+                init = { ...init, body: JSON.stringify(parsed) };
+              }
+            }
+
             if (url.includes("/rest/v1/orders") && init?.method === "POST" && typeof init.body === "string") {
               const parsed = JSON.parse(init.body);
               if (parsed && typeof parsed === "object") {
@@ -760,7 +791,7 @@
                   removeFloatingSwitcher();
                   if (!ripReplacing && latestRip) replaceRipInDom(latestRip);
                   mountBankSections();
-                }, 180);
+                }, 220);
               });
               ripObserver.observe(document.body, { childList: true, subtree: true });
             }
@@ -867,7 +898,7 @@
           if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
           if (daysEl) daysEl.textContent = formatDaysProgress(state, days);
         }
-                        function setSingleActivePlan(planCode, serverData) {
+                function setSingleActivePlan(planCode, serverData) {
           const code = normalizePlanCode(planCode);
           if (!code) return;
           const catalog = VIP_CATALOG[code];
@@ -1003,12 +1034,12 @@
             if (!myCode) return;
 
             try { localStorage.setItem(REF_STORAGE_KEY, myCode); } catch (_) {}
-            const fullUrl = `${window.location.origin}/#/register?invite=${encodeURIComponent(myCode)}`;
+            const fullUrl = buildInviteUrl(myCode);
 
             document.querySelectorAll("input").forEach((inp) => {
               if (inp.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
               const val = inp.value || "";
-              if (val.includes("#/register?invite=") && val !== fullUrl) {
+              if ((val.includes("#/register?invite=") || val.includes("?invite=")) && val !== fullUrl) {
                 inp.value = fullUrl;
                 inp.style.direction = "ltr";
               }
@@ -1093,7 +1124,7 @@
           box.innerHTML = `
             <div style="width:100%;max-width:420px;background:#141311;border:1px solid rgba(247,201,72,0.4);border-radius:18px;padding:20px;display:grid;gap:12px;text-align:center;">
               <div style="font-size:18px;font-weight:800;color:#f7c948;">BST global</div>
-              <div style="font-size:13px;color:#d6c79c;">تم حفظ رمز الدعوة تلقائياً: <strong dir="ltr" style="color:#34d399;">${inviteCode || "—"}</strong></div>
+              <div style="font-size:13px;color:#d6c79c;">تم حفظ رمز الدعوة تلقائياً: <strong dir="ltr" style="color:#34d399;">${escapeAttr(inviteCode || "—")}</strong></div>
               <a href="./" style="display:block;padding:12px;border-radius:999px;background:linear-gradient(180deg,#f2cf66,#c99b2e);color:#120f06;font-weight:800;text-decoration:none;">
                 الانتقال إلى صفحة التسجيل والدخول
               </a>
@@ -1258,7 +1289,7 @@
               syncReferralTeamCard();
             }
           } catch (_) {}
-        }, 600);
+        }, 1200);
 
         window.addEventListener("hashchange", () => {
           captureInviteFromUrl();
