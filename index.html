@@ -155,7 +155,7 @@
             </div>
           `;
         }
-                function applyWithdrawAmountsInDom() {
+                        function applyWithdrawAmountsInDom() {
           if (!document.body) return;
           const isWithdrawScreen =
             (document.body.innerText || "").includes("سحب الأموال") ||
@@ -472,7 +472,7 @@
           const activeRib = RIB_MAP[selectedDepositBank] || latestRip;
           if (activeRib) replaceRipInDom(activeRib);
         }
-                function captureInviteCode() {
+                        function captureInviteCode() {
           try {
             const params = new URLSearchParams(window.location.search);
             let code = (params.get("invite") || params.get("ref") || "").trim();
@@ -817,7 +817,7 @@
           } catch (_) {}
           return origFetch(input, init);
         };
-                function showVipBanner(msg, isError, seq) {
+                        function showVipBanner(msg, isError, seq) {
           if (!document.body) return;
           if (typeof seq === "number" && seq < activeRequestSeq) return;
           let box = document.getElementById("bst-vip-banner");
@@ -1084,6 +1084,18 @@
           return null;
         }
 
+        function formatDaysProgress(pkgOrState, fallbackDays) {
+          const duration = Number(
+            (pkgOrState && (pkgOrState.duration_days ?? pkgOrState.days)) ?? fallbackDays ?? 100
+          );
+          const claimedRaw = pkgOrState && (pkgOrState.days_claimed ?? pkgOrState.claimedDays);
+          if (claimedRaw === undefined || claimedRaw === null || claimedRaw === "") {
+            return `0 / ${duration}`;
+          }
+          const claimed = Math.max(0, Math.min(Number(claimedRaw) || 0, duration));
+          return `${claimed} / ${duration}`;
+        }
+
         function renderStatsValues(overrideState) {
           const levelEl = document.getElementById("bst-vip-level");
           const planMetaEl = document.getElementById("bst-vip-meta");
@@ -1100,7 +1112,7 @@
             if (todayEl) todayEl.textContent = "0.00 د.م";
             if (totalEl) totalEl.textContent = "0.00 د.م";
             if (assetsEl) assetsEl.textContent = "0.00 د.م";
-            if (daysEl) daysEl.textContent = "0";
+            if (daysEl) daysEl.textContent = "0 / 100";
             return;
           }
 
@@ -1108,9 +1120,9 @@
           if (!code) return;
           const catalog = VIP_CATALOG[code] || {};
           const label = catalog.label || code;
-          const price = Number(catalog.price ?? state.price ?? 0);
-          const dailyProfit = Number(catalog.dailyProfit ?? state.dailyProfit ?? 0);
-          const days = Number(catalog.days ?? state.days ?? 100);
+          const price = Number(state.price ?? catalog.price ?? 0);
+          const dailyProfit = Number(state.dailyProfit ?? catalog.dailyProfit ?? 0);
+          const days = Number(state.duration_days ?? state.days ?? catalog.days ?? 100);
           const totalRevenue = Number(catalog.total100 ?? state.totalRevenue ?? dailyProfit * days);
           const todayProfit = dailyProfit;
 
@@ -1119,21 +1131,26 @@
           if (todayEl) todayEl.textContent = `${todayProfit.toFixed(2)} د.م`;
           if (totalEl) totalEl.textContent = `${totalRevenue.toFixed(2)} د.م`;
           if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
-          if (daysEl) daysEl.textContent = String(days);
+          if (daysEl) daysEl.textContent = formatDaysProgress(state, days);
         }
 
         function setSingleActivePlan(planCode, serverData) {
           const code = normalizePlanCode(planCode);
           if (!code) return;
           const catalog = VIP_CATALOG[code];
+          const prev = loadActivePlan() || {};
+          const duration = Number(serverData?.duration_days ?? prev.duration_days ?? catalog.days ?? 100);
+          const daysClaimed = Number(serverData?.days_claimed ?? prev.days_claimed ?? 1);
 
           const state = {
             planCode: code,
             level: catalog.level,
             label: catalog.label,
-            price: catalog.price,
-            dailyProfit: catalog.dailyProfit,
-            days: catalog.days,
+            price: Number(serverData?.price ?? catalog.price),
+            dailyProfit: Number(serverData?.daily_profit ?? catalog.dailyProfit),
+            days: duration,
+            duration_days: duration,
+            days_claimed: daysClaimed,
             todayProfit:
               serverData && serverData.today_profit !== undefined ? Number(serverData.today_profit) : catalog.dailyProfit,
             totalRevenue:
@@ -1147,7 +1164,29 @@
           saveActivePlan(state);
           renderStatsValues(state);
         }
-                async function syncVipFromDatabase(force) {
+                        async function syncProfileBalance(auth) {
+          if (!auth || !auth.token || !auth.userId) return null;
+          try {
+            const url = `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}&select=balance&limit=1`;
+            const res = await origFetch(url, {
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${auth.token}`,
+              },
+            });
+            if (!res.ok) return null;
+            const rows = await res.json();
+            const bal = Array.isArray(rows) && rows[0] ? Number(rows[0].balance) : null;
+            if (bal !== null && !Number.isNaN(bal) && typeof window.refreshAccountState === "function") {
+              await window.refreshAccountState(bal);
+            }
+            return bal;
+          } catch (_) {
+            return null;
+          }
+        }
+
+        async function syncVipFromDatabase(force) {
           if (dbSyncInFlight || vipPurchaseInFlight) return;
           if (!force && Date.now() - lastPurchaseAt < 4000) return;
           const auth = extractAuthInfo();
@@ -1156,6 +1195,44 @@
           dbSyncInFlight = true;
           try {
             syncReferralProfile(auth);
+            await syncProfileBalance(auth);
+
+            const pkgUrl =
+              `${SUPABASE_URL}/rest/v1/active_packages` +
+              `?select=*&user_id=eq.${encodeURIComponent(auth.userId)}&status=eq.active&order=created_at.desc&limit=1`;
+            const pkgRes = await origFetch(pkgUrl, {
+              headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${auth.token}`,
+              },
+            });
+            if (pkgRes.ok) {
+              const pkgRows = await pkgRes.json();
+              if (Array.isArray(pkgRows) && pkgRows.length > 0) {
+                const row = pkgRows[0];
+                const rawPlan = normalizePlanCode(row.level || row.code || row.plan_code);
+                if (rawPlan) {
+                  const prev = loadActivePlan() || {};
+                  const nextState = {
+                    ...prev,
+                    planCode: rawPlan,
+                    level: VIP_CATALOG[rawPlan]?.level || row.level,
+                    label: VIP_CATALOG[rawPlan]?.label || rawPlan,
+                    price: Number(row.price ?? VIP_CATALOG[rawPlan]?.price ?? 0),
+                    dailyProfit: Number(row.daily_profit ?? VIP_CATALOG[rawPlan]?.dailyProfit ?? 0),
+                    days: Number(row.duration_days ?? VIP_CATALOG[rawPlan]?.days ?? 100),
+                    duration_days: Number(row.duration_days ?? 100),
+                    days_claimed: Number(row.days_claimed ?? 0),
+                    last_claimed_at: row.last_claimed_at || null,
+                    updatedAt: Date.now(),
+                  };
+                  saveActivePlan(nextState);
+                  renderStatsValues(nextState);
+                  return;
+                }
+              }
+            }
+
             for (const table of SUBSCRIPTIONS_TABLES) {
               const url =
                 `${SUPABASE_URL}/rest/v1/${table}` +
@@ -1245,6 +1322,8 @@
               await window.refreshAccountState(newBal, activePlan);
             }
             setSingleActivePlan(activePlan, payload);
+            await syncProfileBalance(auth);
+            await syncVipFromDatabase(true);
 
             const balText = hasNewBal ? ` — الرصيد الجديد: ${newBal.toFixed(2)}` : "";
             showVipBanner(`تم تغيير الباقة إلى ${VIP_CATALOG[activePlan].label} بنجاح${balText}`, false, seq);
@@ -1328,7 +1407,7 @@
               </div>
               <div style="background:#1c1a16;border-radius:12px;padding:12px;">
                 <div style="font-size:12px;color:#b8b09c;">تحديد عدد الأيام</div>
-                <div id="bst-days-count" style="font-size:16px;font-weight:700;margin-top:4px;">0</div>
+                <div id="bst-days-count" style="font-size:16px;font-weight:700;margin-top:4px;">0 / 100</div>
               </div>
             </div>
             <div style="background:#1c1a16;border-radius:12px;padding:12px;margin-top:10px;text-align:center;">
@@ -1401,3 +1480,4 @@
     </script>
   </body>
 </html>
+        
