@@ -17,12 +17,44 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK packages
+        run: |
+          export ANDROID_HOME=${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/16.0/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Create WebView APK project
         run: |
-          mkdir -p app/src/main/java/com/bstglobal/app app/src/main/res/values
+          export ANDROID_HOME=${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          mkdir -p app/src/main/java/com/bstglobal/app app/src/main/res/values gradle/wrapper
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "BSTGlobal"
+          include ':app'
+          EOF
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.2' apply false
+          }
+          EOF
           cat << 'EOF' > app/build.gradle
           plugins {
               id 'com.android.application'
@@ -44,9 +76,9 @@ jobs:
               }
           }
           EOF
-          cat << 'EOF' > settings.gradle
-          rootProject.name = "BSTGlobal"
-          include ':app'
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=true
           EOF
           cat << 'EOF' > app/src/main/res/values/strings.xml
           <resources>
@@ -93,8 +125,7 @@ jobs:
               }
           }
           EOF
-          gradle wrapper --gradle-version 8.5 --distribution-type bin
-          ./gradlew assembleDebug
+          gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
