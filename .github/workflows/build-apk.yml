@@ -31,7 +31,7 @@ jobs:
         run: |
           export ANDROID_HOME=${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          mkdir -p app/src/main/java/com/bstglobal/app app/src/main/res/values gradle/wrapper
+          mkdir -p app/src/main/java/com/bstglobal/app app/src/main/res/values
           cat << 'EOF' > settings.gradle
           pluginManagement {
               repositories {
@@ -125,10 +125,11 @@ jobs:
               }
           }
           EOF
-          gradle assembleDebug --no-daemon
+          gradle assembleDebug --no-daemon --stacktrace
+          ls -lh app/build/outputs/apk/debug/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BST-GLOBAL-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/**/*.apk
