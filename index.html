@@ -25,7 +25,8 @@
     <style>
       #bst-team-levels-box,
       #bst-team-card,
-      #bst-app-download-bar {
+      #bst-app-download-bar,
+      [data-bst-hide-pwa="1"] {
         display: none !important;
       }
     </style>
@@ -89,7 +90,30 @@
         let activeRequestSeq = 0;
         let referralSyncInFlight = false;
 
+        function hidePwaInstallModal() {
+          if (!document.body) return;
+          document.querySelectorAll("div, section, aside").forEach((el) => {
+            if (
+              el.id === "root" ||
+              el.id === "bst-stats-card" ||
+              el.id === "bst-withdraw-clean-root" ||
+              el.id === "bst-deposit-banks-box"
+            ) return;
+            const t = (el.textContent || "").trim();
+            if (
+              t.includes("إضافة هذه الصفحة إلى الشاشة الرئيسية") ||
+              t.includes("من المتصفح اختر «مشاركة»")
+            ) {
+              const modal = el.closest("[role='dialog'], [class*='fixed'], [class*='modal'], [class*='sheet']") || el;
+              if (modal && modal.id !== "root") {
+                modal.setAttribute("data-bst-hide-pwa", "1");
+              }
+            }
+          });
+        }
+
         function wireAppDownloadButtons() {
+          hidePwaInstallModal();
           if (!document.body) return;
           const oldBar = document.getElementById("bst-app-download-bar");
           if (oldBar) oldBar.remove();
@@ -1294,6 +1318,7 @@
           if (apkBtn) {
             ev.preventDefault();
             window.location.href = APK_DOWNLOAD_URL;
+            setTimeout(hidePwaInstallModal, 120);
             return;
           }
           const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
