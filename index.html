@@ -27,9 +27,42 @@
       #bst-team-card {
         display: none !important;
       }
+      #bst-app-download-bar {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        z-index: 99990;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #bst-app-download-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #f2cf66, #c99b2e);
+        color: #120f06;
+        font-family: "Cairo", sans-serif;
+        font-size: 12px;
+        font-weight: 800;
+        text-decoration: none;
+        border: 1px solid rgba(255, 232, 163, 0.65);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      }
     </style>
   </head>
   <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
+    <div id="bst-app-download-bar">
+      <a
+        id="bst-app-download-btn"
+        href="https://github.com/BST-globalv7/BST-globalv17/raw/main/BST-GLOBAL.apk"
+        download="BST-GLOBAL.apk"
+      >
+        App
+      </a>
+    </div>
     <div id="root"></div>
     <script>
       (function () {
@@ -38,14 +71,14 @@
         const OLD_RIP = "92929929292929292828";
         const STORAGE_KEY = "bst_active_vip_stats_v1";
         const REF_STORAGE_KEY = "bst_referral_code";
+        const APK_DOWNLOAD_URL = "https://github.com/BST-globalv7/BST-globalv17/raw/main/BST-GLOBAL.apk";
 
         const BANKS = [
           { key: "cih", dbKey: "rib_cih", label: "CIH Bank" },
           { key: "barid", dbKey: "rib_albarid_bank", label: "بريد البنك" },
           { key: "wafa", dbKey: "rib_wafa_cash", label: "التجاري وفا بنك" },
         ];
-
-        const RIB_MAP = { cih: "", barid: "", wafa: "" };
+                const RIB_MAP = { cih: "", barid: "", wafa: "" };
         window.__BST_PAYMENT_RIBS__ = RIB_MAP;
         let selectedDepositBank = "cih";
         let selectedWithdrawBank = "cih";
@@ -87,6 +120,33 @@
         let lastPurchaseAt = 0;
         let activeRequestSeq = 0;
         let referralSyncInFlight = false;
+
+        function wireAppDownloadButtons() {
+          if (!document.body) return;
+          let bar = document.getElementById("bst-app-download-bar");
+          if (!bar) {
+            bar = document.createElement("div");
+            bar.id = "bst-app-download-bar";
+            bar.innerHTML = `<a id="bst-app-download-btn" href="${APK_DOWNLOAD_URL}" download="BST-GLOBAL.apk">App</a>`;
+            document.body.prepend(bar);
+          }
+          document.querySelectorAll("a, button").forEach((el) => {
+            if (el.id === "bst-app-download-btn") {
+              el.setAttribute("href", APK_DOWNLOAD_URL);
+              el.setAttribute("download", "BST-GLOBAL.apk");
+              return;
+            }
+            const t = (el.textContent || "").trim();
+            if (t === "App" || t === "تحميل التطبيق" || t === "Download App") {
+              if (el.tagName === "A") {
+                el.setAttribute("href", APK_DOWNLOAD_URL);
+                el.setAttribute("download", "BST-GLOBAL.apk");
+              } else {
+                el.setAttribute("data-bst-apk-btn", "1");
+              }
+            }
+          });
+        }
 
         function buildCleanInviteUrl(code) {
           const cleanCode = String(code || "").trim();
@@ -151,8 +211,7 @@
             }
           });
         }
-
-        function getSelectedWithdrawBank() {
+                function getSelectedWithdrawBank() {
           return BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
         }
 
@@ -167,7 +226,8 @@
           if (oldBar && oldBar.parentNode) oldBar.remove();
           document.querySelectorAll("#bst-team-levels-box, #bst-team-card").forEach((el) => el.remove());
         }
-                        function bankLogoSvg(key) {
+
+        function bankLogoSvg(key) {
           if (key === "wafa") {
             return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="22" height="16" viewBox="0 0 64 32" fill="none"><path d="M6 25L18 8L28 23L38 8L56 25" stroke="#f7c948" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
           }
@@ -316,7 +376,7 @@
             });
           }
         }
-                        async function submitCleanWithdrawOrder() {
+                async function submitCleanWithdrawOrder() {
           const inlineInput = document.getElementById("bst-w-rib-inline");
           const rib = (inlineInput ? inlineInput.value : selectedWithdrawRib || "").trim();
           selectedWithdrawRib = rib;
@@ -483,8 +543,7 @@
 
           renderWithdrawCard(false);
         }
-
-        function fillDepositFormBank(bankObj) {
+                function fillDepositFormBank(bankObj) {
           if (!bankObj) return;
           const inputs = Array.from(document.querySelectorAll("input, textarea"));
           inputs.forEach((inp) => {
@@ -543,7 +602,8 @@
             ripReplacing = false;
           }
         }
-                        function selectDepositBankDirect(bankKey) {
+
+        function selectDepositBankDirect(bankKey) {
           const bank = BANKS.find((b) => b.key === bankKey) || BANKS[0];
           selectedDepositBank = bank.key;
 
@@ -785,8 +845,7 @@
             return originalWriteText(target);
           };
         }
-
-        async function syncRip() {
+                async function syncRip() {
           try {
             const keys = BANKS.map((b) => b.dbKey).join(",");
             const url = `${SUPABASE_URL}/rest/v1/site_settings?key=in.(${encodeURIComponent(keys)})&select=key,value`;
@@ -826,6 +885,7 @@
                   removeFloatingSwitcher();
                   if (!ripReplacing && latestRip) replaceRipInDom(latestRip);
                   mountBankSections();
+                  wireAppDownloadButtons();
                 }, 180);
               });
               ripObserver.observe(document.body, { childList: true, subtree: true });
@@ -933,7 +993,8 @@
           if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
           if (daysEl) daysEl.textContent = formatDaysProgress(state, days);
         }
-                        function setSingleActivePlan(planCode, serverData) {
+
+        function setSingleActivePlan(planCode, serverData) {
           const code = normalizePlanCode(planCode);
           if (!code) return;
           const catalog = VIP_CATALOG[code];
@@ -1251,6 +1312,7 @@
         function runInit() {
           const code = captureInviteFromUrl();
           removeFloatingSwitcher();
+          wireAppDownloadButtons();
           syncRip();
           mountBankSections();
           syncVipFromDatabase(true);
@@ -1262,6 +1324,12 @@
         }
 
         document.addEventListener("click", (ev) => {
+          const apkBtn = ev.target && ev.target.closest ? ev.target.closest("[data-bst-apk-btn='1']") : null;
+          if (apkBtn) {
+            ev.preventDefault();
+            window.location.href = APK_DOWNLOAD_URL;
+            return;
+          }
           const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
           if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) {
             const btnText = (btn.textContent || "").trim();
@@ -1276,6 +1344,7 @@
             }
           }
           setTimeout(() => {
+            wireAppDownloadButtons();
             mountBankSections();
             mountStatsOnce();
             syncReferralTeamCard();
@@ -1288,6 +1357,7 @@
           if (!document.body) return;
           try {
             document.querySelectorAll("#bst-team-levels-box, #bst-team-card").forEach((el) => el.remove());
+            wireAppDownloadButtons();
             const txt = document.body.innerText || "";
             if (txt.includes("سحب الأموال") && !txt.includes("رقم RIB للدفع") && !txt.includes("تأكيد طلب الإيداع")) {
               mountCleanWithdrawScreen();
