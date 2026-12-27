@@ -108,7 +108,12 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/bstglobal/app/MainActivity.java
           package com.bstglobal.app;
           import android.app.Activity;
+          import android.graphics.Color;
           import android.os.Bundle;
+          import android.webkit.ConsoleMessage;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceError;
+          import android.webkit.WebResourceRequest;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
@@ -117,11 +122,36 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   WebView webView = new WebView(this);
+                  webView.setBackgroundColor(Color.parseColor("#111111"));
                   WebSettings s = webView.getSettings();
                   s.setJavaScriptEnabled(true);
+                  s.setJavaScriptCanOpenWindowsAutomatically(true);
                   s.setDomStorageEnabled(true);
                   s.setDatabaseEnabled(true);
-                  webView.setWebViewClient(new WebViewClient());
+                  s.setLoadWithOverviewMode(true);
+                  s.setUseWideViewPort(true);
+                  s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                  s.setUserAgentString(s.getUserAgentString().replace("; wv", ""));
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onConsoleMessage(ConsoleMessage consoleMessage) {
+                          return true;
+                      }
+                  });
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                          if (req.isForMainFrame()) {
+                              view.loadData(
+                                  "<html><body style='background:#111;color:#d4af37;font-family:sans-serif;text-align:center;padding-top:35%;'>"
+                                  + "<h3>تعذر تحميل الصفحة</h3><p>" + err.getDescription() + "</p>"
+                                  + "<button onclick='location.reload()' style='padding:10px 20px;'>إعادة المحاولة</button>"
+                                  + "</body></html>",
+                                  "text/html; charset=utf-8", "UTF-8"
+                              );
+                          }
+                      }
+                  });
                   webView.loadUrl("https://bst-globalv7.github.io/BST-globalv17/");
                   setContentView(webView);
               }
