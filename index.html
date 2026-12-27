@@ -24,45 +24,13 @@
     <link rel="stylesheet" crossorigin href="./index-Cu22Gafu.css" />
     <style>
       #bst-team-levels-box,
-      #bst-team-card {
-        display: none !important;
-      }
+      #bst-team-card,
       #bst-app-download-bar {
-        position: fixed;
-        top: 10px;
-        left: 10px;
-        z-index: 99990;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-      }
-      #bst-app-download-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 7px 14px;
-        border-radius: 999px;
-        background: linear-gradient(180deg, #f2cf66, #c99b2e);
-        color: #120f06;
-        font-family: "Cairo", sans-serif;
-        font-size: 12px;
-        font-weight: 800;
-        text-decoration: none;
-        border: 1px solid rgba(255, 232, 163, 0.65);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        display: none !important;
       }
     </style>
   </head>
   <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
-    <div id="bst-app-download-bar">
-      <a
-        id="bst-app-download-btn"
-        href="https://github.com/BST-globalv7/BST-globalv17/raw/main/BST-GLOBAL.apk"
-        download="BST-GLOBAL.apk"
-      >
-        App
-      </a>
-    </div>
     <div id="root"></div>
     <script>
       (function () {
@@ -123,27 +91,25 @@
 
         function wireAppDownloadButtons() {
           if (!document.body) return;
-          let bar = document.getElementById("bst-app-download-bar");
-          if (!bar) {
-            bar = document.createElement("div");
-            bar.id = "bst-app-download-bar";
-            bar.innerHTML = `<a id="bst-app-download-btn" href="${APK_DOWNLOAD_URL}" download="BST-GLOBAL.apk">App</a>`;
-            document.body.prepend(bar);
-          }
+          const oldBar = document.getElementById("bst-app-download-bar");
+          if (oldBar) oldBar.remove();
+
           document.querySelectorAll("a, button").forEach((el) => {
-            if (el.id === "bst-app-download-btn") {
+            if (el.closest("#bst-app-download-bar")) return;
+            const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+            const isAppBtn =
+              txt === "App" ||
+              txt.startsWith("App ") ||
+              txt.includes("تحميل التطبيق") ||
+              txt.toLowerCase().includes("download app");
+
+            if (!isAppBtn) return;
+
+            if (el.tagName === "A") {
               el.setAttribute("href", APK_DOWNLOAD_URL);
               el.setAttribute("download", "BST-GLOBAL.apk");
-              return;
-            }
-            const t = (el.textContent || "").trim();
-            if (t === "App" || t === "تحميل التطبيق" || t === "Download App") {
-              if (el.tagName === "A") {
-                el.setAttribute("href", APK_DOWNLOAD_URL);
-                el.setAttribute("download", "BST-GLOBAL.apk");
-              } else {
-                el.setAttribute("data-bst-apk-btn", "1");
-              }
+            } else {
+              el.setAttribute("data-bst-apk-btn", "1");
             }
           });
         }
