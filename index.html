@@ -12,6 +12,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="manifest" href="./manifest.json" />
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+        });
+      }
+    </script>
     <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261226-vip-rate-5"></script>
     <link rel="stylesheet" crossorigin href="./index-Cu22Gafu.css" />
     <style>
@@ -159,7 +167,7 @@
           if (oldBar && oldBar.parentNode) oldBar.remove();
           document.querySelectorAll("#bst-team-levels-box, #bst-team-card").forEach((el) => el.remove());
         }
-                function bankLogoSvg(key) {
+                        function bankLogoSvg(key) {
           if (key === "wafa") {
             return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="22" height="16" viewBox="0 0 64 32" fill="none"><path d="M6 25L18 8L28 23L38 8L56 25" stroke="#f7c948" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
           }
@@ -308,7 +316,7 @@
             });
           }
         }
-                async function submitCleanWithdrawOrder() {
+                        async function submitCleanWithdrawOrder() {
           const inlineInput = document.getElementById("bst-w-rib-inline");
           const rib = (inlineInput ? inlineInput.value : selectedWithdrawRib || "").trim();
           selectedWithdrawRib = rib;
@@ -535,7 +543,7 @@
             ripReplacing = false;
           }
         }
-                function selectDepositBankDirect(bankKey) {
+                        function selectDepositBankDirect(bankKey) {
           const bank = BANKS.find((b) => b.key === bankKey) || BANKS[0];
           selectedDepositBank = bank.key;
 
@@ -925,7 +933,7 @@
           if (assetsEl) assetsEl.textContent = `${price.toFixed(2)} د.م`;
           if (daysEl) daysEl.textContent = formatDaysProgress(state, days);
         }
-                function setSingleActivePlan(planCode, serverData) {
+                        function setSingleActivePlan(planCode, serverData) {
           const code = normalizePlanCode(planCode);
           if (!code) return;
           const catalog = VIP_CATALOG[code];
