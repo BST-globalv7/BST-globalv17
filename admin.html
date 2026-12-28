@@ -88,8 +88,7 @@
       border: 1px solid var(--border-gold);
       font-weight: 700;
     }
-
-    .msg {
+        .msg {
       margin-top: 12px;
       padding: 12px;
       border-radius: 10px;
@@ -355,6 +354,26 @@
     .profit-pos { color: #4ade80; }
     .profit-neg { color: #f87171; }
 
+    .bank-preview-box {
+      margin-top: 8px;
+      padding: 10px;
+      border-radius: 10px;
+      background: #0b0b0f;
+      border: 1px dashed rgba(245, 196, 67, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .bank-preview-box img {
+      max-height: 54px;
+      max-width: 140px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
     @media (max-width: 620px) {
       .vip-top-kpis, .stats-grid, .levels-grid, .fin-grid { grid-template-columns: 1fr; }
       .vip-dual-grid { grid-template-columns: 1fr; }
@@ -443,7 +462,7 @@
           <span class="accordion-right">
             <span class="accordion-icon">🏦</span>
             <span class="accordion-divider"></span>
-            <span class="accordion-title">إدارة أرقام RIB للبنوك</span>
+            <span class="accordion-title">إدارة أرقام RIB وصور البنوك</span>
           </span>
         </button>
         <div id="ribBody" class="accordion-body hidden">
@@ -453,8 +472,20 @@
           <input id="ribBaridInput" type="text" dir="ltr" placeholder="مثال: 350810..." />
           <label for="ribWafaInput">RIB التجاري وفا بنك (rib_wafa_cash)</label>
           <input id="ribWafaInput" type="text" dir="ltr" placeholder="مثال: 007810..." />
-          <button id="saveRibsBtn" type="button">حفظ أرقام RIB للبنوك</button>
-          <button id="refreshRibsBtn" class="secondary" type="button">إعادة تحميل RIB من قاعدة البيانات</button>
+          <label for="ribBmceInput">RIB بنك BMCE (rib_bmce)</label>
+          <input id="ribBmceInput" type="text" dir="ltr" placeholder="مثال: 011810..." />
+
+          <label for="logoBmceInput">رابط شعار بنك BMCE (bank_logo_bmce)</label>
+          <input id="logoBmceInput" type="url" dir="ltr" placeholder="https://.../bmce-logo.png" />
+          <label for="imgBmceInput">رابط صورة صفحة بنك BMCE (bank_img_bmce)</label>
+          <input id="imgBmceInput" type="url" dir="ltr" placeholder="https://.../bmce-banner.png" />
+          <div class="bank-preview-box">
+            <span id="bmcePreviewStatus">معاينة صورة / شعار بنك BMCE</span>
+            <img id="bmcePreviewImg" alt="BMCE" style="display:none;" />
+          </div>
+
+          <button id="saveRibsBtn" type="button">حفظ أرقام RIB والصور للبنوك</button>
+          <button id="refreshRibsBtn" class="secondary" type="button">إعادة تحميل RIB والصور من قاعدة البيانات</button>
           <div id="ribsMsg" class="msg hidden"></div>
         </div>
       </div>
@@ -555,7 +586,7 @@
       </div>
     </div>
   </div>
-      <script>
+    <script>
     const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
     const SUPABASE_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
     const WITHDRAW_TAX_RATE = 0.10;
@@ -644,6 +675,24 @@
       return r.receipt_url || r["اسم_الإيصال"] || r["اسم الإيصال"] || r.receipt_name || "";
     }
 
+    function updateBmcePreview() {
+      const imgUrl = (document.getElementById("imgBmceInput")?.value || "").trim();
+      const logoUrl = (document.getElementById("logoBmceInput")?.value || "").trim();
+      const previewUrl = imgUrl || logoUrl;
+      const imgEl = document.getElementById("bmcePreviewImg");
+      const statusEl = document.getElementById("bmcePreviewStatus");
+      if (!imgEl || !statusEl) return;
+      if (previewUrl) {
+        imgEl.src = previewUrl;
+        imgEl.style.display = "block";
+        statusEl.textContent = imgUrl ? "معاينة صورة صفحة بنك BMCE" : "معاينة شعار بنك BMCE";
+      } else {
+        imgEl.removeAttribute("src");
+        imgEl.style.display = "none";
+        statusEl.textContent = "معاينة صورة / شعار بنك BMCE";
+      }
+    }
+
     async function sbFetch(path, options = {}) {
       const headers = {
         "apikey": SUPABASE_KEY,
@@ -674,9 +723,16 @@
       const ribsMsg = document.getElementById("ribsMsg");
       try {
         const rows = await sbFetch(
-          "/rest/v1/site_settings?key=in.(rib_cih,rib_albarid_bank,rib_wafa_cash)&select=key,value"
+          "/rest/v1/site_settings?key=in.(rib_cih,rib_albarid_bank,rib_wafa_cash,rib_bmce,bank_logo_bmce,bank_img_bmce)&select=key,value"
         );
-        const map = { rib_cih: "", rib_albarid_bank: "", rib_wafa_cash: "" };
+        const map = {
+          rib_cih: "",
+          rib_albarid_bank: "",
+          rib_wafa_cash: "",
+          rib_bmce: "",
+          bank_logo_bmce: "",
+          bank_img_bmce: ""
+        };
         if (Array.isArray(rows)) {
           rows.forEach((r) => {
             if (r && r.key in map) map[r.key] = String(r.value || "").trim();
@@ -685,8 +741,12 @@
         document.getElementById("ribCihInput").value = map.rib_cih;
         document.getElementById("ribBaridInput").value = map.rib_albarid_bank;
         document.getElementById("ribWafaInput").value = map.rib_wafa_cash;
+        document.getElementById("ribBmceInput").value = map.rib_bmce;
+        document.getElementById("logoBmceInput").value = map.bank_logo_bmce;
+        document.getElementById("imgBmceInput").value = map.bank_img_bmce;
+        updateBmcePreview();
       } catch (err) {
-        showMsg(ribsMsg, "تعذر جلب أرقام RIB: " + err.message);
+        showMsg(ribsMsg, "تعذر جلب أرقام RIB والصور: " + err.message);
       }
     }
 
@@ -695,24 +755,34 @@
       const cihVal = document.getElementById("ribCihInput").value.trim();
       const baridVal = document.getElementById("ribBaridInput").value.trim();
       const wafaVal = document.getElementById("ribWafaInput").value.trim();
+      const bmceRibVal = document.getElementById("ribBmceInput").value.trim();
+      const bmceLogoVal = document.getElementById("logoBmceInput").value.trim();
+      const bmceImgVal = document.getElementById("imgBmceInput").value.trim();
 
       try {
-        showMsg(ribsMsg, "جاري حفظ أرقام RIB...");
+        showMsg(ribsMsg, "جاري حفظ أرقام RIB والصور...");
         const payload = [
           { key: "rib_cih", value: cihVal },
           { key: "rib_albarid_bank", value: baridVal },
-          { key: "rib_wafa_cash", value: wafaVal }
+          { key: "rib_wafa_cash", value: wafaVal },
+          { key: "rib_bmce", value: bmceRibVal },
+          { key: "bank_logo_bmce", value: bmceLogoVal },
+          { key: "bank_img_bmce", value: bmceImgVal }
         ];
         await sbFetch("/rest/v1/site_settings?on_conflict=key", {
           method: "POST",
           headers: { "Prefer": "resolution=merge-duplicates,return=representation" },
           body: JSON.stringify(payload)
         });
-        showMsg(ribsMsg, "تم حفظ أرقام RIB للبنوك الثلاثة بنجاح في قاعدة البيانات.");
+        updateBmcePreview();
+        showMsg(ribsMsg, "تم حفظ أرقام RIB والصور للبنوك (بما في ذلك BMCE) بنجاح في قاعدة البيانات.");
       } catch (err) {
-        showMsg(ribsMsg, "تعذر حفظ أرقام RIB: " + err.message);
+        showMsg(ribsMsg, "تعذر حفظ أرقام RIB والصور: " + err.message);
       }
     }
+
+    document.getElementById("logoBmceInput").addEventListener("input", updateBmcePreview);
+    document.getElementById("imgBmceInput").addEventListener("input", updateBmcePreview);
 
     document.getElementById("loginBtn").addEventListener("click", async () => {
       const loginMsg = document.getElementById("loginMsg");
@@ -805,7 +875,7 @@
         wrap.innerHTML = '<div class="msg">تعذر جلب إحصاءات الباقات: ' + escapeHtml(err.message) + '</div>';
       }
     }
-            async function loadTeamsAnalytics() {
+          async function loadTeamsAnalytics() {
       const list = document.getElementById("teamsList");
       const summaryMsg = document.getElementById("teamsSummaryMsg");
       const ownersCountEl = document.getElementById("teamsOwnersCount");
@@ -1109,7 +1179,8 @@
         showMsg(depositMsg, "تعذر إضافة الرصيد: " + err.message);
       }
     });
-            async function loadProfilesMap(userIds) {
+
+    async function loadProfilesMap(userIds) {
       const uniqueIds = [...new Set(userIds.filter(Boolean))];
       if (uniqueIds.length === 0) return {};
       const quoted = uniqueIds.map((id) => `"${id}"`).join(",");
