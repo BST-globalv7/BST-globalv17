@@ -47,14 +47,14 @@
           { key: "barid", dbKey: "rib_albarid_bank", label: "بريد البنك" },
           { key: "wafa", dbKey: "rib_wafa_cash", label: "التجاري وفا بنك" },
         ];
-                const RIB_MAP = { cih: "", barid: "", wafa: "" };
+        const RIB_MAP = { cih: "", barid: "", wafa: "" };
         window.__BST_PAYMENT_RIBS__ = RIB_MAP;
         let selectedDepositBank = "cih";
         let selectedWithdrawBank = "cih";
         let selectedWithdrawRib = "";
-        let selectedWithdrawAmount = 50;
+        let selectedWithdrawAmount = 10;
 
-        const WITHDRAW_AMOUNTS = [50, 200, 500, 1000, 2500, 5000, 9000, 13000, 20000, 30000];
+        const WITHDRAW_AMOUNTS = [10, 50, 200, 500, 1000, 2500, 5000, 9000, 13000, 20000, 30000];
         window.__BST_WITHDRAW_AMOUNTS__ = WITHDRAW_AMOUNTS;
 
         const DAILY_PROFIT_RATE = 0.05;
@@ -310,7 +310,7 @@
               <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(247,201,72,0.18);padding-bottom:10px;">
                 <div>
                   <div style="font-size:16px;font-weight:800;color:#f7c948;">حساب السحب</div>
-                  <div style="font-size:11px;color:#d6c79c;margin-top:2px;">السحب متوفر 24/24 • الحد الأدنى 50 د.م</div>
+                  <div style="font-size:11px;color:#d6c79c;margin-top:2px;">السحب متوفر 24/24 • الحد الأدنى 10 د.م</div>
                 </div>
                 <div style="background:#1d1608;border:1px solid rgba(247,201,72,0.4);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#f7c948;display:inline-flex;align-items:center;gap:6px;">
                   ${bankLogoSvg(bank.key)}
@@ -356,7 +356,7 @@
               const bBtn = e.target.closest("[data-w-bank]");
               if (bBtn) { selectWithdrawBankDirect(bBtn.getAttribute("data-w-bank")); return; }
               const aBtn = e.target.closest("[data-w-amt]");
-              if (aBtn) { selectedWithdrawAmount = Number(aBtn.getAttribute("data-w-amt")) || 50; renderWithdrawCard(true); return; }
+              if (aBtn) { selectedWithdrawAmount = Number(aBtn.getAttribute("data-w-amt")) || 10; renderWithdrawCard(true); return; }
               if (e.target.closest("#bst-submit-withdraw-btn")) { submitCleanWithdrawOrder(); }
             });
             host.addEventListener("input", (e) => {
@@ -371,7 +371,7 @@
           const rib = (inlineInput ? inlineInput.value : selectedWithdrawRib || "").trim();
           selectedWithdrawRib = rib;
           const bank = getSelectedWithdrawBank();
-          const amount = Number(selectedWithdrawAmount) || 50;
+          const amount = Number(selectedWithdrawAmount) || 10;
 
           if (!rib) {
             if (inlineInput) inlineInput.focus();
