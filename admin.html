@@ -555,9 +555,11 @@
       </div>
     </div>
   </div>
-    <script>
+      <script>
     const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
     const SUPABASE_KEY = "sb_publishable_fSGjmM-NcsvvbKazOaIgKQ_PcsZcg0v";
+    const WITHDRAW_TAX_RATE = 0.10;
+    const TAX_EXEMPT_AMOUNTS = [10];
 
     let accessToken = "";
     let cachedTeamsData = [];
@@ -587,6 +589,17 @@
 
     function formatNum(num) {
       return Number(num || 0).toLocaleString("ar-DZ", { maximumFractionDigits: 2 });
+    }
+
+    function getWithdrawNetAmount(order) {
+      if (order && order.net_amount !== undefined && order.net_amount !== null && order.net_amount !== "") {
+        const explicitNet = Number(order.net_amount);
+        if (Number.isFinite(explicitNet)) return Number(explicitNet.toFixed(2));
+      }
+      const gross = Number(order && order.amount);
+      if (!Number.isFinite(gross)) return 0;
+      if (TAX_EXEMPT_AMOUNTS.includes(gross)) return Number(gross.toFixed(2));
+      return Number((gross * (1 - WITHDRAW_TAX_RATE)).toFixed(2));
     }
 
     function extractVipTier(raw) {
@@ -792,8 +805,7 @@
         wrap.innerHTML = '<div class="msg">تعذر جلب إحصاءات الباقات: ' + escapeHtml(err.message) + '</div>';
       }
     }
-
-    async function loadTeamsAnalytics() {
+            async function loadTeamsAnalytics() {
       const list = document.getElementById("teamsList");
       const summaryMsg = document.getElementById("teamsSummaryMsg");
       const ownersCountEl = document.getElementById("teamsOwnersCount");
@@ -1097,8 +1109,7 @@
         showMsg(depositMsg, "تعذر إضافة الرصيد: " + err.message);
       }
     });
-
-    async function loadProfilesMap(userIds) {
+            async function loadProfilesMap(userIds) {
       const uniqueIds = [...new Set(userIds.filter(Boolean))];
       if (uniqueIds.length === 0) return {};
       const quoted = uniqueIds.map((id) => `"${id}"`).join(",");
@@ -1128,18 +1139,20 @@
           const email = emailMap[r.user_id] || "غير متوفر";
           const ribVal = getRib(r);
           const txRefVal = getTxRef(r);
+          const grossAmt = Number(r.amount || 0);
+          const netAmt = getWithdrawNetAmount(r);
           const div = document.createElement("div");
           div.className = "row";
           div.innerHTML = `
             <div><strong>البريد:</strong> ${escapeHtml(email)}</div>
             <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
-            <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
+            <div><strong>المبلغ:</strong> ${escapeHtml(netAmt)}</div>
             <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
             <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
             <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
             <div class="row-actions">
-              <button class="approve" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'completed')">قبول وخصم الرصيد</button>
-              <button class="reject" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'rejected')">رفض</button>
+              <button class="approve" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${grossAmt}, 'completed')">قبول وخصم الرصيد</button>
+              <button class="reject" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${grossAmt}, 'rejected')">رفض</button>
             </div>
           `;
           list.appendChild(div);
