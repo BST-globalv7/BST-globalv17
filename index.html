@@ -40,18 +40,46 @@
         const OLD_RIP = "92929929292929292828";
         const STORAGE_KEY = "bst_active_vip_stats_v1";
         const REF_STORAGE_KEY = "bst_referral_code";
+        const USER_RIBS_STORAGE_KEY = "bst_user_bank_ribs_v1";
         const APK_DOWNLOAD_URL = "https://github.com/BST-globalv7/BST-globalv17/raw/main/BST-GLOBAL.apk";
 
+        // البنك الرابع مضاف بجانب التجاري وفا بنك (يمكن تغيير label و dbKey و logoKey حسب لوحة التحكم)
         const BANKS = [
-          { key: "cih", dbKey: "rib_cih", label: "CIH Bank" },
-          { key: "barid", dbKey: "rib_albarid_bank", label: "بريد البنك" },
-          { key: "wafa", dbKey: "rib_wafa_cash", label: "التجاري وفا بنك" },
+          { key: "cih", dbKey: "rib_cih", logoKey: "bank_logo_cih", imgKey: "bank_img_cih", label: "CIH Bank" },
+          { key: "barid", dbKey: "rib_albarid_bank", logoKey: "bank_logo_barid", imgKey: "bank_img_barid", label: "بريد البنك" },
+          { key: "wafa", dbKey: "rib_wafa_cash", logoKey: "bank_logo_wafa", imgKey: "bank_img_wafa", label: "التجاري وفا بنك" },
+          { key: "bmce", dbKey: "rib_bmce", logoKey: "bank_logo_bmce", imgKey: "bank_img_bmce", label: "بنك BMCE" },
         ];
-        const RIB_MAP = { cih: "", barid: "", wafa: "" };
+        const RIB_MAP = { cih: "", barid: "", wafa: "", bmce: "" };
+        const BANK_MEDIA_MAP = {
+          cih: { logo: "", image: "" },
+          barid: { logo: "", image: "" },
+          wafa: { logo: "", image: "" },
+          bmce: { logo: "", image: "" },
+        };
         window.__BST_PAYMENT_RIBS__ = RIB_MAP;
+        window.__BST_BANK_MEDIA__ = BANK_MEDIA_MAP;
+
+        function loadUserBankRibs() {
+          try {
+            const raw = localStorage.getItem(USER_RIBS_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            return { cih: "", barid: "", wafa: "", bmce: "", ...(parsed && typeof parsed === "object" ? parsed : {}) };
+          } catch (_) {
+            return { cih: "", barid: "", wafa: "", bmce: "" };
+          }
+        }
+        const USER_RIB_MAP = loadUserBankRibs();
+        window.__BST_USER_BANK_RIBS__ = USER_RIB_MAP;
+
+        function saveUserBankRib(bankKey, ribValue) {
+          USER_RIB_MAP[bankKey] = String(ribValue || "").trim();
+          try { localStorage.setItem(USER_RIBS_STORAGE_KEY, JSON.stringify(USER_RIB_MAP)); } catch (_) {}
+        }
+
         let selectedDepositBank = "cih";
         let selectedWithdrawBank = "cih";
-        let selectedWithdrawRib = "";
+        let selectedWithdrawRib = USER_RIB_MAP.cih || "";
         let selectedWithdrawAmount = 10;
 
         const WITHDRAW_AMOUNTS = [10, 55, 220, 550, 1100, 2750, 5500, 9900, 14600, 22000, 33000];
@@ -77,8 +105,7 @@
           VIP7: createVipCatalogEntry(7, 25000),
           VIP8: createVipCatalogEntry(8, 30000),
         };
-
-        const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
+                const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
 
         let latestRip = "";
         let ripObserverStarted = false;
@@ -99,7 +126,8 @@
               el.id === "root" ||
               el.id === "bst-stats-card" ||
               el.id === "bst-withdraw-clean-root" ||
-              el.id === "bst-deposit-banks-box"
+              el.id === "bst-deposit-banks-box" ||
+              el.id === "bst-bank-page-modal"
             ) return;
             const t = (el.textContent || "").trim();
             if (
@@ -203,7 +231,8 @@
             }
           });
         }
-                function getSelectedWithdrawBank() {
+
+        function getSelectedWithdrawBank() {
           return BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
         }
 
@@ -220,16 +249,23 @@
         }
 
         function bankLogoSvg(key) {
+          const media = BANK_MEDIA_MAP[key] || {};
+          const imgUrl = media.logo || media.image;
+          if (imgUrl) {
+            return `<img src="${imgUrl}" alt="${key}" style="width:22px;height:18px;object-fit:contain;border-radius:4px;flex-shrink:0;" />`;
+          }
           if (key === "wafa") {
             return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="22" height="16" viewBox="0 0 64 32" fill="none"><path d="M6 25L18 8L28 23L38 8L56 25" stroke="#f7c948" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
           }
           if (key === "cih") {
             return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="20" height="16" viewBox="0 0 48 28" fill="none"><path d="M10 9C16 4 30 4 36 9L24 16L10 9Z" fill="#f7c948"/><path d="M12 22C19 17 31 17 38 22" stroke="#f7c948" stroke-width="4.5" stroke-linecap="round"/></svg></span>`;
           }
+          if (key === "bmce") {
+            return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="20" height="16" viewBox="0 0 48 28" fill="none"><rect x="6" y="5" width="36" height="18" rx="4" stroke="#f7c948" stroke-width="3.5"/><path d="M16 14H32M24 9V19" stroke="#f7c948" stroke-width="3.5" stroke-linecap="round"/></svg></span>`;
+          }
           return `<span style="width:22px;height:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg width="20" height="16" viewBox="0 0 48 28" fill="none"><circle cx="24" cy="7" r="3.5" fill="#f7c948"/><path d="M12 14L24 20L36 14" stroke="#f7c948" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 11V24" stroke="#f7c948" stroke-width="4" stroke-linecap="round"/></svg></span>`;
         }
-
-        function getAvailableBalanceFromDom() {
+                function getAvailableBalanceFromDom() {
           const host = document.getElementById("bst-withdraw-clean-root");
           const savedBal = host && host.dataset.bstBalance ? Number(host.dataset.bstBalance) : NaN;
           if (Number.isFinite(savedBal) && savedBal > 0) return savedBal;
@@ -254,13 +290,71 @@
 
         function selectWithdrawBankDirect(bankKey) {
           const bank = BANKS.find((b) => b.key === bankKey) || BANKS[0];
-          if (selectedWithdrawBank !== bank.key) {
-            selectedWithdrawRib = "";
-          }
           selectedWithdrawBank = bank.key;
+          selectedWithdrawRib = USER_RIB_MAP[bank.key] || "";
           renderWithdrawCard(true);
           const input = document.getElementById("bst-w-rib-inline");
-          if (input) input.value = "";
+          if (input) input.value = selectedWithdrawRib;
+        }
+
+        function openBankPageModal(bankKey) {
+          const bank = BANKS.find((b) => b.key === bankKey) || BANKS[0];
+          const media = BANK_MEDIA_MAP[bank.key] || {};
+          const adminRib = RIB_MAP[bank.key] || latestRip || "";
+          const userRib = USER_RIB_MAP[bank.key] || "";
+
+          let modal = document.getElementById("bst-bank-page-modal");
+          if (!modal) {
+            modal = document.createElement("div");
+            modal.id = "bst-bank-page-modal";
+            modal.style.cssText =
+              "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;padding:16px;";
+            document.body.appendChild(modal);
+          }
+
+          const previewImg = media.image || media.logo || "";
+          modal.innerHTML = `
+            <div style="width:100%;max-width:440px;background:#14120d;border:1.5px solid rgba(247,201,72,0.5);border-radius:18px;padding:18px;display:grid;gap:12px;color:#F5F1E6;">
+              <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(247,201,72,0.2);padding-bottom:10px;">
+                <div style="display:flex;align-items:center;gap:8px;font-weight:800;color:#f7c948;font-size:15px;">
+                  ${bankLogoSvg(bank.key)}
+                  <span>صفحة ${bank.label} الخاصة</span>
+                </div>
+                <button type="button" id="bst-close-bank-modal" style="background:#231e12;color:#f7c948;border:1px solid rgba(247,201,72,0.35);border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:700;">إغلاق</button>
+              </div>
+              ${previewImg ? `<div style="background:#0c0b08;border:1px solid rgba(247,201,72,0.25);border-radius:12px;padding:10px;text-align:center;"><img src="${previewImg}" alt="${bank.label}" style="max-height:110px;max-width:100%;object-fit:contain;border-radius:8px;" /></div>` : ""}
+              <div style="background:#1a1710;border-radius:12px;padding:10px 12px;font-size:12px;display:grid;gap:4px;">
+                <span style="color:#c9bfa6;">RIB الإيداع (من لوحة التحكم):</span>
+                <strong dir="ltr" style="color:#f7c948;font-size:13px;word-break:break-all;">${adminRib || "غير مضبوط بعد"}</strong>
+              </div>
+              <div style="display:grid;gap:6px;">
+                <label style="font-size:12px;font-weight:700;color:#f7c948;">الـ RIB الخاص بك لهذا البنك:</label>
+                <input id="bst-bank-page-rib" type="text" dir="ltr" value="${userRib}" placeholder="أدخل رقم RIB الخاص بك" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(247,201,72,0.4);background:#0b0a07;color:#F5F1E6;font-size:13px;" />
+              </div>
+              <div style="display:grid;gap:6px;">
+                <label style="font-size:12px;font-weight:700;color:#f7c948;">رابط صورة / شعار البنك (اختياري أو من لوحة التحكم):</label>
+                <input id="bst-bank-page-img" type="text" dir="ltr" value="${media.image || ""}" placeholder="https://..." style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(247,201,72,0.3);background:#0b0a07;color:#F5F1E6;font-size:12px;" />
+              </div>
+              <button type="button" id="bst-save-bank-page-btn" style="padding:12px;border-radius:999px;border:0;background:linear-gradient(180deg,#f2cf66,#c99b2e);color:#120f06;font-weight:800;cursor:pointer;">حفظ بيانات ${bank.label}</button>
+            </div>
+          `;
+
+          modal.querySelector("#bst-close-bank-modal").onclick = () => modal.remove();
+          modal.querySelector("#bst-save-bank-page-btn").onclick = () => {
+            const newUserRib = (modal.querySelector("#bst-bank-page-rib").value || "").trim();
+            const newImg = (modal.querySelector("#bst-bank-page-img").value || "").trim();
+            saveUserBankRib(bank.key, newUserRib);
+            if (newImg) {
+              BANK_MEDIA_MAP[bank.key] = { ...(BANK_MEDIA_MAP[bank.key] || {}), image: newImg, logo: newImg };
+            }
+            if (selectedWithdrawBank === bank.key) {
+              selectedWithdrawRib = newUserRib;
+            }
+            renderWithdrawCard(true);
+            mountBankSections();
+            modal.remove();
+            showVipBanner(`تم حفظ إعدادات ${bank.label} بنجاح.`, false);
+          };
         }
 
         function openWithdrawBankModal(bankKey) {
@@ -283,7 +377,7 @@
           const bank = getSelectedWithdrawBank();
           const balance = getAvailableBalanceFromDom();
           const breakdown = getWithdrawTaxBreakdown(selectedWithdrawAmount);
-          const sig = `${bank.key}|${selectedWithdrawAmount}|${selectedWithdrawRib}|${balance.toFixed(2)}`;
+          const sig = `${bank.key}|${selectedWithdrawAmount}|${selectedWithdrawRib}|${balance.toFixed(2)}|${(BANK_MEDIA_MAP[bank.key]?.image || "")}`;
           if (!force && host.dataset.bstSig === sig) return;
           host.dataset.bstSig = sig;
 
@@ -291,11 +385,11 @@
             const active = b.key === bank.key;
             return `
               <button type="button" data-w-bank="${b.key}" style="
-                display:flex;align-items:center;justify-content:center;gap:6px;
-                padding:9px 8px;border-radius:10px;cursor:pointer;white-space:nowrap;
+                display:flex;align-items:center;justify-content:center;gap:5px;
+                padding:9px 6px;border-radius:10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
                 border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.3)"};
                 background:${active ? "linear-gradient(180deg,#2b210b,#181308)" : "#14120c"};
-                color:${active ? "#f7c948" : "#e7dfc8"};font-size:11px;font-weight:700;
+                color:${active ? "#f7c948" : "#e7dfc8"};font-size:10.5px;font-weight:700;
               ">
                 ${bankLogoSvg(b.key)}
                 <span>${b.label}</span>
@@ -319,26 +413,28 @@
 
           const taxBadgeText = breakdown.tax > 0 ? "ضريبة 10%" : "بدون ضريبة";
           const taxLineText = breakdown.tax > 0 ? `-${fmt(breakdown.tax)}` : "0.00 د.م (معفى)";
+          const bankImg = (BANK_MEDIA_MAP[bank.key] && (BANK_MEDIA_MAP[bank.key].image || BANK_MEDIA_MAP[bank.key].logo)) || "";
 
           host.innerHTML = `
             <div style="background:#12110e;border:1.5px solid rgba(247,201,72,0.45);border-radius:18px;padding:16px;display:grid;gap:14px;box-shadow:0 14px 36px rgba(0,0,0,0.55);">
-              <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(247,201,72,0.18);padding-bottom:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(247,201,72,0.18);padding-bottom:10px;gap:8px;">
                 <div>
                   <div style="font-size:16px;font-weight:800;color:#f7c948;">حساب السحب</div>
                   <div style="font-size:11px;color:#d6c79c;margin-top:2px;">السحب متوفر 24/24 • الحد الأدنى 10 د.م • ${taxBadgeText}</div>
                 </div>
-                <div style="background:#1d1608;border:1px solid rgba(247,201,72,0.4);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#f7c948;display:inline-flex;align-items:center;gap:6px;">
+                <button type="button" data-open-bank-page="${bank.key}" style="background:#1d1608;border:1px solid rgba(247,201,72,0.45);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#f7c948;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
                   ${bankLogoSvg(bank.key)}
-                  <span>${bank.label}</span>
-                </div>
+                  <span>إدارة ${bank.label}</span>
+                </button>
               </div>
+              ${bankImg ? `<div style="background:#17140e;border:1px solid rgba(247,201,72,0.22);border-radius:12px;padding:8px;text-align:center;"><img src="${bankImg}" alt="${bank.label}" style="max-height:76px;object-fit:contain;border-radius:8px;" /></div>` : ""}
               <div style="background:#191610;border:1px solid rgba(212,175,55,0.22);border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:space-between;">
                 <span style="font-size:12px;color:#c9bfa6;">الرصيد الإجمالي</span>
                 <strong style="font-size:17px;color:#f7c948;">${fmt(balance)}</strong>
               </div>
               <div style="display:grid;gap:8px;">
                 <div style="font-size:12px;font-weight:700;color:#e7dfc8;">طريقة السحب:</div>
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
                   ${bankButtonsHtml}
                 </div>
               </div>
@@ -378,6 +474,8 @@
           if (!host.dataset.bstBound) {
             host.dataset.bstBound = "1";
             host.addEventListener("click", (e) => {
+              const pageBtn = e.target.closest("[data-open-bank-page]");
+              if (pageBtn) { openBankPageModal(pageBtn.getAttribute("data-open-bank-page")); return; }
               const bBtn = e.target.closest("[data-w-bank]");
               if (bBtn) { selectWithdrawBankDirect(bBtn.getAttribute("data-w-bank")); return; }
               const aBtn = e.target.closest("[data-w-amt]");
@@ -387,6 +485,7 @@
             host.addEventListener("input", (e) => {
               if (e.target && e.target.id === "bst-w-rib-inline") {
                 selectedWithdrawRib = e.target.value.trim();
+                saveUserBankRib(selectedWithdrawBank, selectedWithdrawRib);
               }
             });
           }
@@ -396,6 +495,7 @@
           const rib = (inlineInput ? inlineInput.value : selectedWithdrawRib || "").trim();
           selectedWithdrawRib = rib;
           const bank = getSelectedWithdrawBank();
+          if (rib) saveUserBankRib(bank.key, rib);
           const amount = Number(selectedWithdrawAmount) || 10;
           const breakdown = getWithdrawTaxBreakdown(amount);
 
@@ -547,7 +647,7 @@
           }
 
           document.querySelectorAll("label, div, p, span, input").forEach((el) => {
-            if (el.closest("#bst-withdraw-clean-root, #bst-bank-info-modal")) return;
+            if (el.closest("#bst-withdraw-clean-root, #bst-bank-info-modal, #bst-bank-page-modal")) return;
             const t = (el.textContent || "").trim();
             const ph = (el.getAttribute && (el.getAttribute("placeholder") || "")) || "";
             if (
@@ -565,7 +665,8 @@
 
           renderWithdrawCard(false);
         }
-                function fillDepositFormBank(bankObj) {
+
+        function fillDepositFormBank(bankObj) {
           if (!bankObj) return;
           const inputs = Array.from(document.querySelectorAll("input, textarea"));
           inputs.forEach((inp) => {
@@ -584,7 +685,7 @@
         function applyBankFormTextsInDom(bankObj, ribValue) {
           if (!document.body || !bankObj) return;
           const label = bankObj.label;
-          const knownRibs = [OLD_RIP, "230780456129843001245678", RIB_MAP.cih, RIB_MAP.barid, RIB_MAP.wafa]
+          const knownRibs = [OLD_RIP, "230780456129843001245678", RIB_MAP.cih, RIB_MAP.barid, RIB_MAP.wafa, RIB_MAP.bmce]
             .map((v) => String(v || "").trim())
             .filter(Boolean);
 
@@ -592,7 +693,7 @@
           const nodes = [];
           let n;
           while ((n = walker.nextNode())) {
-            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
+            if (n.parentElement && n.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-bank-page-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
             const v = n.nodeValue || "";
             if (
               v.includes("تحويل بنكي") ||
@@ -692,10 +793,10 @@
               const box = document.createElement("div");
               box.id = "bst-deposit-banks-box";
               box.style.cssText =
-                "margin:10px 0 12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative;z-index:20;";
+                "margin:10px 0 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:relative;z-index:20;";
               box.innerHTML = BANKS.map((b) => {
                 const active = b.key === selectedDepositBank;
-                return `<button type="button" data-dep-bank="${b.key}" style="background:${active ? "#211a0a" : "#12110e"};border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.28)"};border-radius:12px;padding:10px 6px;color:${active ? "#f7c948" : "#F5F1E6"};font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">${bankLogoSvg(b.key)}<span>${b.label}</span></button>`;
+                return `<button type="button" data-dep-bank="${b.key}" style="background:${active ? "#211a0a" : "#12110e"};border:1.5px solid ${active ? "#f7c948" : "rgba(212,175,55,0.28)"};border-radius:12px;padding:9px 5px;color:${active ? "#f7c948" : "#F5F1E6"};font-size:10.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${bankLogoSvg(b.key)}<span>${b.label}</span></button>`;
               }).join("");
               box.addEventListener("click", (ev) => {
                 ev.preventDefault();
@@ -717,8 +818,7 @@
           if (activeRib) replaceRipInDom(activeRib);
           if (isDepositView) applyBankFormTextsInDom(curBank, activeRib);
         }
-
-        const origFetch = window.fetch.bind(window);
+                const origFetch = window.fetch.bind(window);
         window.fetch = async function (input, init) {
           try {
             const url = typeof input === "string" ? input : input?.url || "";
@@ -727,7 +827,7 @@
               if (parsed && typeof parsed === "object") {
                 const isWithdraw = parsed.type === "withdraw";
                 const bankObj = isWithdraw ? getSelectedWithdrawBank() : (BANKS.find((b) => b.key === selectedDepositBank) || BANKS[0]);
-                const ribVal = isWithdraw ? (selectedWithdrawRib || parsed.rib || "") : (RIB_MAP[bankObj.key] || parsed.rib || "");
+                const ribVal = isWithdraw ? (selectedWithdrawRib || USER_RIB_MAP[bankObj.key] || parsed.rib || "") : (RIB_MAP[bankObj.key] || parsed.rib || "");
                 if (!parsed.order_ref) {
                   parsed.order_ref = generateOrderRef(isWithdraw ? "WDR" : "DEP");
                 }
@@ -790,7 +890,7 @@
         function hideEdgeFunctionWarning() {
           if (!document.body) return;
           document.querySelectorAll("div, p, span").forEach((el) => {
-            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-invite-fallback")) return;
+            if (el.closest("#bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-page-modal, #bst-invite-fallback")) return;
             if (el.children.length > 2) return;
             const text = (el.textContent || "").trim();
             if (text.includes("Edge Function") && text.includes("تفعيل الباقات")) {
@@ -804,7 +904,7 @@
           const num = target.replace("VIP", "");
           const els = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
           const labelEl = els.find((el) => {
-            if (el.closest("#bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-invite-fallback")) return false;
+            if (el.closest("#bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-vip-banner, #bst-deposit-debug, #bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-page-modal, #bst-invite-fallback")) return false;
             const t = (el.textContent || "").trim().toUpperCase().replace(/\s+/g, "");
             return t === target || t === "VIP" + num;
           });
@@ -849,7 +949,7 @@
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
             while ((node = walker.nextNode())) {
-              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
+              if (node.parentElement && node.parentElement.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-bank-page-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) continue;
               if (node.nodeValue && OLD_RIP && node.nodeValue.includes(OLD_RIP)) {
                 node.nodeValue = node.nodeValue.split(OLD_RIP).join(newRip);
               }
@@ -867,9 +967,16 @@
             return originalWriteText(target);
           };
         }
-                async function syncRip() {
+
+        async function syncRip() {
           try {
-            const keys = BANKS.map((b) => b.dbKey).join(",");
+            const keyList = [];
+            BANKS.forEach((b) => {
+              if (b.dbKey) keyList.push(b.dbKey);
+              if (b.logoKey) keyList.push(b.logoKey);
+              if (b.imgKey) keyList.push(b.imgKey);
+            });
+            const keys = keyList.join(",");
             const url = `${SUPABASE_URL}/rest/v1/site_settings?key=in.(${encodeURIComponent(keys)})&select=key,value`;
             const res = await origFetch(url, {
               headers: {
@@ -881,11 +988,16 @@
             const rows = await res.json();
             if (Array.isArray(rows)) {
               rows.forEach((r) => {
-                const found = BANKS.find((b) => b.dbKey === r.key);
-                if (found) RIB_MAP[found.key] = String(r.value || "").trim();
+                const val = String(r.value || "").trim();
+                const foundRib = BANKS.find((b) => b.dbKey === r.key);
+                if (foundRib) RIB_MAP[foundRib.key] = val;
+                const foundLogo = BANKS.find((b) => b.logoKey === r.key);
+                if (foundLogo) BANK_MEDIA_MAP[foundLogo.key] = { ...(BANK_MEDIA_MAP[foundLogo.key] || {}), logo: val };
+                const foundImg = BANKS.find((b) => b.imgKey === r.key);
+                if (foundImg) BANK_MEDIA_MAP[foundImg.key] = { ...(BANK_MEDIA_MAP[foundImg.key] || {}), image: val };
               });
             }
-            const primary = RIB_MAP.cih || RIB_MAP.barid || RIB_MAP.wafa;
+            const primary = RIB_MAP.cih || RIB_MAP.barid || RIB_MAP.wafa || RIB_MAP.bmce;
             if (primary) {
               latestRip = primary;
               replaceRipInDom(primary);
@@ -893,13 +1005,14 @@
             const curBank = BANKS.find((b) => b.key === selectedDepositBank) || BANKS[0];
             applyBankFormTextsInDom(curBank, RIB_MAP[curBank.key] || primary);
             mountBankSections();
+            renderWithdrawCard(true);
             if (!ripObserverStarted && document.body) {
               ripObserverStarted = true;
               let mountTimer = null;
               const ripObserver = new MutationObserver((mutations) => {
                 const onlyOurs = mutations.every((m) => {
                   const t = m.target && m.target.nodeType === 3 ? m.target.parentElement : m.target;
-                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback");
+                  return t && t.closest && t.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-page-modal, #bst-vip-banner, #bst-deposit-debug, #bst-stats-card, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback");
                 });
                 if (onlyOurs) return;
                 clearTimeout(mountTimer);
@@ -1354,7 +1467,7 @@
             return;
           }
           const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-info-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) {
+          if (btn && !btn.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-page-modal, #bst-team-card, #bst-team-levels-box, #bst-invite-fallback")) {
             const btnText = (btn.textContent || "").trim();
             const isVipActivate = /^تفعيل(\s|$)/i.test(btnText) && !/(إيداع|سحب|طلب|تأكيد|نسخ|رفع|وصل)/i.test(btnText) && Boolean(detectPlanFromElement(btn));
             if (isVipActivate) {
