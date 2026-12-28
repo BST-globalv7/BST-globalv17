@@ -52,10 +52,11 @@
         let selectedDepositBank = "cih";
         let selectedWithdrawBank = "cih";
         let selectedWithdrawRib = "";
-        let selectedWithdrawAmount = 11;
+        let selectedWithdrawAmount = 10;
 
-        const WITHDRAW_AMOUNTS = [11, 55, 220, 550, 1100, 2750, 5500, 9900, 14600, 22000, 33000];
+        const WITHDRAW_AMOUNTS = [10, 55, 220, 550, 1100, 2750, 5500, 9900, 14600, 22000, 33000];
         const WITHDRAW_TAX_RATE = 0.10;
+        const TAX_EXEMPT_AMOUNTS = [10];
         window.__BST_WITHDRAW_AMOUNTS__ = WITHDRAW_AMOUNTS;
 
         const DAILY_PROFIT_RATE = 0.05;
@@ -202,7 +203,7 @@
             }
           });
         }
-                        function getSelectedWithdrawBank() {
+                function getSelectedWithdrawBank() {
           return BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
         }
 
@@ -268,9 +269,11 @@
 
         function getWithdrawTaxBreakdown(amount) {
           const gross = Number(amount) || 0;
-          const tax = Number((gross * WITHDRAW_TAX_RATE).toFixed(2));
+          const isExempt = TAX_EXEMPT_AMOUNTS.includes(gross);
+          const taxRate = isExempt ? 0 : WITHDRAW_TAX_RATE;
+          const tax = Number((gross * taxRate).toFixed(2));
           const net = Number((gross - tax).toFixed(2));
-          return { gross, tax, net };
+          return { gross, tax, net, taxRate };
         }
 
         function renderWithdrawCard(force) {
@@ -314,12 +317,15 @@
             `;
           }).join("");
 
+          const taxBadgeText = breakdown.tax > 0 ? "ضريبة 10%" : "بدون ضريبة";
+          const taxLineText = breakdown.tax > 0 ? `-${fmt(breakdown.tax)}` : "0.00 د.م (معفى)";
+
           host.innerHTML = `
             <div style="background:#12110e;border:1.5px solid rgba(247,201,72,0.45);border-radius:18px;padding:16px;display:grid;gap:14px;box-shadow:0 14px 36px rgba(0,0,0,0.55);">
               <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(247,201,72,0.18);padding-bottom:10px;">
                 <div>
                   <div style="font-size:16px;font-weight:800;color:#f7c948;">حساب السحب</div>
-                  <div style="font-size:11px;color:#d6c79c;margin-top:2px;">السحب متوفر 24/24 • الحد الأدنى 11 د.م • ضريبة 10%</div>
+                  <div style="font-size:11px;color:#d6c79c;margin-top:2px;">السحب متوفر 24/24 • الحد الأدنى 10 د.م • ${taxBadgeText}</div>
                 </div>
                 <div style="background:#1d1608;border:1px solid rgba(247,201,72,0.4);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#f7c948;display:inline-flex;align-items:center;gap:6px;">
                   ${bankLogoSvg(bank.key)}
@@ -355,8 +361,8 @@
                   <strong style="color:#f5f1e6;">${fmt(breakdown.gross)}</strong>
                 </div>
                 <div style="display:flex;align-items:center;justify-content:space-between;">
-                  <span style="color:#c9bfa6;">ضريبة السحب (10%)</span>
-                  <strong style="color:#f87171;">-${fmt(breakdown.tax)}</strong>
+                  <span style="color:#c9bfa6;">ضريبة السحب</span>
+                  <strong style="color:${breakdown.tax > 0 ? "#f87171" : "#34d399"};">${taxLineText}</strong>
                 </div>
                 <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(247,201,72,0.14);padding-top:6px;">
                   <span style="color:#c9bfa6;">ستتلقى عبر ${bank.label}</span>
@@ -375,7 +381,7 @@
               const bBtn = e.target.closest("[data-w-bank]");
               if (bBtn) { selectWithdrawBankDirect(bBtn.getAttribute("data-w-bank")); return; }
               const aBtn = e.target.closest("[data-w-amt]");
-              if (aBtn) { selectedWithdrawAmount = Number(aBtn.getAttribute("data-w-amt")) || 11; renderWithdrawCard(true); return; }
+              if (aBtn) { selectedWithdrawAmount = Number(aBtn.getAttribute("data-w-amt")) || 10; renderWithdrawCard(true); return; }
               if (e.target.closest("#bst-submit-withdraw-btn")) { submitCleanWithdrawOrder(); }
             });
             host.addEventListener("input", (e) => {
@@ -385,12 +391,12 @@
             });
           }
         }
-                        async function submitCleanWithdrawOrder() {
+                async function submitCleanWithdrawOrder() {
           const inlineInput = document.getElementById("bst-w-rib-inline");
           const rib = (inlineInput ? inlineInput.value : selectedWithdrawRib || "").trim();
           selectedWithdrawRib = rib;
           const bank = getSelectedWithdrawBank();
-          const amount = Number(selectedWithdrawAmount) || 11;
+          const amount = Number(selectedWithdrawAmount) || 10;
           const breakdown = getWithdrawTaxBreakdown(amount);
 
           if (!rib) {
@@ -431,7 +437,7 @@
               user_id: auth.userId,
               type: "withdraw",
               amount,
-              tax_rate: WITHDRAW_TAX_RATE,
+              tax_rate: breakdown.taxRate,
               tax_amount: breakdown.tax,
               net_amount: breakdown.net,
               status: "pending",
@@ -481,7 +487,10 @@
 
             updateDomBalanceDisplay(nextBalance);
             await syncProfileBalance(auth);
-            showVipBanner(`تم إرسال طلب السحب (${amount} د.م • الصافي ${breakdown.net} د.م بعد ضريبة 10%) • المرجع: ${orderRef}`, false);
+            showVipBanner(
+              `تم إرسال طلب السحب (${amount} د.م • الصافي ${breakdown.net} د.م${breakdown.tax > 0 ? " بعد ضريبة 10%" : " بدون ضريبة"}) • المرجع: ${orderRef}`,
+              false
+            );
           } catch (err) {
             showVipBanner("تعذر إرسال السحب: " + (err && err.message ? err.message : "خطأ"), true);
           } finally {
@@ -556,7 +565,7 @@
 
           renderWithdrawCard(false);
         }
-                        function fillDepositFormBank(bankObj) {
+                function fillDepositFormBank(bankObj) {
           if (!bankObj) return;
           const inputs = Array.from(document.querySelectorAll("input, textarea"));
           inputs.forEach((inp) => {
@@ -858,7 +867,7 @@
             return originalWriteText(target);
           };
         }
-                        async function syncRip() {
+                async function syncRip() {
           try {
             const keys = BANKS.map((b) => b.dbKey).join(",");
             const url = `${SUPABASE_URL}/rest/v1/site_settings?key=in.(${encodeURIComponent(keys)})&select=key,value`;
