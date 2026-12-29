@@ -25,8 +25,7 @@
     <style>
       #bst-team-card,
       #bst-app-download-bar,
-      [data-bst-hide-pwa="1"],
-      [data-bst-hide-dep-field="1"] {
+      [data-bst-hide-pwa="1"] {
         display: none !important;
       }
     </style>
@@ -225,35 +224,6 @@
                 else inp.value = code;
                 inp.dispatchEvent(new Event("input", { bubbles: true }));
                 inp.dispatchEvent(new Event("change", { bubbles: true }));
-              }
-            }
-          });
-        }
-
-        function hideDepositReceiptAndTxFields() {
-          if (!document.body) return;
-          const txt = document.body.innerText || "";
-          const isDepositView =
-            txt.includes("رقم RIB للدفع") ||
-            txt.includes("تأكيد طلب الإيداع") ||
-            txt.includes("تحويل بنكي");
-          if (!isDepositView) return;
-
-          document.querySelectorAll("label, div, p, span, input, textarea").forEach((el) => {
-            if (el.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-page-modal, #bst-team-levels-box, #bst-invite-fallback")) return;
-            const t = (el.textContent || "").trim();
-            const ph = (el.getAttribute && (el.getAttribute("placeholder") || "")) || "";
-            if (
-              t.includes("إرفاق وصل الدفع") ||
-              t.includes("وصل التحويل") ||
-              t.includes("مرجع العملية") ||
-              t.includes("رقم العملية") ||
-              ph.includes("مرجع") ||
-              ph.includes("عملية")
-            ) {
-              const box = el.closest("div[class*='space-y'], div[class*='rounded'], form > div") || el;
-              if (box && box.id !== "root") {
-                box.setAttribute("data-bst-hide-dep-field", "1");
               }
             }
           });
@@ -789,7 +759,6 @@
           removeFloatingSwitcher();
           if (!document.body) return;
           mountCleanWithdrawScreen();
-          hideDepositReceiptAndTxFields();
 
           const bodyText = document.body.innerText || "";
           const isDepositView =
@@ -1566,7 +1535,6 @@
           const code = captureInviteFromUrl();
           removeFloatingSwitcher();
           wireAppDownloadButtons();
-          hideDepositReceiptAndTxFields();
           syncRip();
           mountBankSections();
           syncVipFromDatabase(true);
@@ -1614,7 +1582,6 @@
             const oldCard = document.getElementById("bst-team-card");
             if (oldCard) oldCard.remove();
             wireAppDownloadButtons();
-            hideDepositReceiptAndTxFields();
             const txt = document.body.innerText || "";
             if (txt.includes("سحب الأموال") && !txt.includes("رقم RIB للدفع") && !txt.includes("تأكيد طلب الإيداع")) {
               mountCleanWithdrawScreen();
