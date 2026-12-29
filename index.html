@@ -1327,10 +1327,11 @@
               }
             } catch (_) {}
 
-            const myCode = dbCode || domCode;
+            const cleanDomCode = domCode && !BLOCKED_CODES.has(domCode) ? domCode : "";
+            const myCode = dbCode || cleanDomCode;
             if (!myCode) return;
 
-            if (domCode && domCode !== dbCode) {
+            if (!dbCode && cleanDomCode) {
               try {
                 await origFetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}`, {
                   method: "PATCH",
@@ -1340,7 +1341,7 @@
                     "Content-Type": "application/json",
                     Prefer: "return=minimal",
                   },
-                  body: JSON.stringify({ referral_code: myCode }),
+                  body: JSON.stringify({ referral_code: cleanDomCode }),
                 });
               } catch (_) {}
             }
