@@ -23,10 +23,10 @@
     <script type="module" crossorigin src="./index-CVnMi3Gv.js?v=20261226-vip-rate-5"></script>
     <link rel="stylesheet" crossorigin href="./index-Cu22Gafu.css" />
     <style>
-      #bst-team-levels-box,
       #bst-team-card,
       #bst-app-download-bar,
-      [data-bst-hide-pwa="1"] {
+      [data-bst-hide-pwa="1"],
+      [data-bst-hide-dep-field="1"] {
         display: none !important;
       }
     </style>
@@ -43,7 +43,6 @@
         const USER_RIBS_STORAGE_KEY = "bst_user_bank_ribs_v1";
         const APK_DOWNLOAD_URL = "https://github.com/BST-globalv7/BST-globalv17/raw/main/BST-GLOBAL.apk";
 
-        // البنك الرابع مضاف بجانب التجاري وفا بنك (يمكن تغيير label و dbKey و logoKey حسب لوحة التحكم)
         const BANKS = [
           { key: "cih", dbKey: "rib_cih", logoKey: "bank_logo_cih", imgKey: "bank_img_cih", label: "CIH Bank" },
           { key: "barid", dbKey: "rib_albarid_bank", logoKey: "bank_logo_barid", imgKey: "bank_img_barid", label: "بريد البنك" },
@@ -105,7 +104,7 @@
           VIP7: createVipCatalogEntry(7, 25000),
           VIP8: createVipCatalogEntry(8, 30000),
         };
-                const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
+        const fmt = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.م";
 
         let latestRip = "";
         let ripObserverStarted = false;
@@ -231,6 +230,35 @@
           });
         }
 
+        function hideDepositReceiptAndTxFields() {
+          if (!document.body) return;
+          const txt = document.body.innerText || "";
+          const isDepositView =
+            txt.includes("رقم RIB للدفع") ||
+            txt.includes("تأكيد طلب الإيداع") ||
+            txt.includes("تحويل بنكي");
+          if (!isDepositView) return;
+
+          document.querySelectorAll("label, div, p, span, input, textarea").forEach((el) => {
+            if (el.closest("#bst-deposit-banks-box, #bst-withdraw-clean-root, #bst-bank-page-modal, #bst-team-levels-box, #bst-invite-fallback")) return;
+            const t = (el.textContent || "").trim();
+            const ph = (el.getAttribute && (el.getAttribute("placeholder") || "")) || "";
+            if (
+              t.includes("إرفاق وصل الدفع") ||
+              t.includes("وصل التحويل") ||
+              t.includes("مرجع العملية") ||
+              t.includes("رقم العملية") ||
+              ph.includes("مرجع") ||
+              ph.includes("عملية")
+            ) {
+              const box = el.closest("div[class*='space-y'], div[class*='rounded'], form > div") || el;
+              if (box && box.id !== "root") {
+                box.setAttribute("data-bst-hide-dep-field", "1");
+              }
+            }
+          });
+        }
+
         function getSelectedWithdrawBank() {
           return BANKS.find((b) => b.key === selectedWithdrawBank) || BANKS[0];
         }
@@ -244,7 +272,7 @@
         function removeFloatingSwitcher() {
           const oldBar = document.getElementById("bst-rib-switcher");
           if (oldBar && oldBar.parentNode) oldBar.remove();
-          document.querySelectorAll("#bst-team-levels-box, #bst-team-card").forEach((el) => el.remove());
+          document.querySelectorAll("#bst-team-card").forEach((el) => el.remove());
         }
 
         function bankLogoSvg(key) {
@@ -761,6 +789,7 @@
           removeFloatingSwitcher();
           if (!document.body) return;
           mountCleanWithdrawScreen();
+          hideDepositReceiptAndTxFields();
 
           const bodyText = document.body.innerText || "";
           const isDepositView =
@@ -817,7 +846,7 @@
           if (activeRib) replaceRipInDom(activeRib);
           if (isDepositView) applyBankFormTextsInDom(curBank, activeRib);
         }
-                        const origFetch = window.fetch.bind(window);
+                const origFetch = window.fetch.bind(window);
         window.fetch = async function (input, init) {
           try {
             const url = typeof input === "string" ? input : input?.url || "";
@@ -1056,7 +1085,15 @@
         function loadActivePlan() {
           try {
             const raw = localStorage.getItem(STORAGE_KEY);
-            return raw ? JSON.parse(raw) : null;
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object") return null;
+            const auth = extractAuthInfo();
+            if (auth && parsed.userId && parsed.userId !== auth.userId) {
+              localStorage.removeItem(STORAGE_KEY);
+              return null;
+            }
+            return parsed;
           } catch (_) {
             return null;
           }
@@ -1064,8 +1101,15 @@
 
         function saveActivePlan(state) {
           try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            const auth = extractAuthInfo();
+            const payload = auth && auth.userId ? { ...state, userId: auth.userId } : state;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
           } catch (_) {}
+        }
+
+        function clearActivePlan() {
+          try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+          renderStatsValues(null);
         }
 
         function detectPlanFromElement(el) {
@@ -1100,7 +1144,7 @@
           const daysEl = document.getElementById("bst-days-count");
           if (!levelEl) return;
 
-          const state = overrideState || loadActivePlan();
+          const state = overrideState === null ? null : (overrideState || loadActivePlan());
           if (!state || !state.planCode) {
             levelEl.textContent = "VIP 0";
             if (planMetaEl) planMetaEl.textContent = `المدة: 0 يوم • الربح اليومي (${DAILY_PROFIT_LABEL}): 0.00 د.م`;
@@ -1177,7 +1221,10 @@
           if (dbSyncInFlight || vipPurchaseInFlight) return;
           if (!force && Date.now() - lastPurchaseAt < 4000) return;
           const auth = extractAuthInfo();
-          if (!auth) return;
+          if (!auth) {
+            clearActivePlan();
+            return;
+          }
 
           dbSyncInFlight = true;
           try {
@@ -1197,6 +1244,7 @@
                   const prev = loadActivePlan() || {};
                   const nextState = {
                     ...prev,
+                    userId: auth.userId,
                     planCode: rawPlan,
                     level: VIP_CATALOG[rawPlan]?.level || row.level,
                     label: VIP_CATALOG[rawPlan]?.label || rawPlan,
@@ -1211,6 +1259,9 @@
                   renderStatsValues(nextState);
                   return;
                 }
+              } else {
+                clearActivePlan();
+                return;
               }
             }
           } catch (_) {
@@ -1218,8 +1269,7 @@
             dbSyncInFlight = false;
           }
         }
-
-        async function callRpc(fnName, bodyObj, token) {
+                async function callRpc(fnName, bodyObj, token) {
           const res = await origFetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
             method: "POST",
             headers: {
@@ -1234,10 +1284,19 @@
         }
 
         async function syncReferralTeamCard() {
-          document.querySelectorAll("#bst-team-levels-box, #bst-team-card").forEach((el) => el.remove());
+          const oldCard = document.getElementById("bst-team-card");
+          if (oldCard) oldCard.remove();
           if (!document.body || referralSyncInFlight) return;
           const root = document.getElementById("root");
           if (!root || root.children.length === 0) return;
+
+          const bodyText = document.body.innerText || "";
+          const isInvitePage = bodyText.includes("رابط الدعوة") || bodyText.includes("عرض الفريق");
+          const existingBox = document.getElementById("bst-team-levels-box");
+          if (!isInvitePage) {
+            if (existingBox) existingBox.remove();
+            return;
+          }
 
           const auth = extractAuthInfo();
           if (!auth || !auth.userId || !auth.token) return;
@@ -1277,20 +1336,80 @@
             });
 
             let stats = { l1_count: 0, l2_count: 0, l3_count: 0, total_count: 0, l1_comm: 0, l2_comm: 0, l3_comm: 0 };
+            let gotRpc = false;
             try {
               const rpc = await callRpc("get_team_stats", { p_user_id: auth.userId }, auth.token);
-              if (rpc.ok && rpc.data && typeof rpc.data === "object") {
-                stats = { ...stats, ...rpc.data };
+              if (rpc.ok && rpc.data) {
+                const row = Array.isArray(rpc.data) ? (rpc.data[0] || {}) : rpc.data;
+                stats = { ...stats, ...row };
+                gotRpc = true;
               }
             } catch (_) {}
 
-            document.querySelectorAll("button, a").forEach((btn) => {
-              if (btn.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
-              if ((btn.textContent || "").includes("عرض الفريق")) {
-                const nextTxt = `عرض الفريق (${stats.total_count})`;
-                if (btn.textContent !== nextTxt) btn.textContent = nextTxt;
+            if (!gotRpc || Number(stats.total_count || 0) === 0) {
+              try {
+                const refRes = await origFetch(
+                  `${SUPABASE_URL}/rest/v1/profiles?referred_by=eq.${encodeURIComponent(myCode)}&select=id`,
+                  { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${auth.token}` } }
+                );
+                if (refRes.ok) {
+                  const refRows = await refRes.json();
+                  if (Array.isArray(refRows) && refRows.length > 0) {
+                    stats.l1_count = refRows.length;
+                    stats.total_count = Math.max(Number(stats.total_count || 0), refRows.length);
+                  }
+                }
+              } catch (_) {}
+            }
+
+            const totalCount = Number(stats.total_count || 0);
+            const l1Count = Number(stats.l1_count || 0);
+            const l2Count = Number(stats.l2_count || 0);
+            const l3Count = Number(stats.l3_count || 0);
+
+            const teamBtn = Array.from(document.querySelectorAll("button, a")).find((btn) =>
+              !btn.closest("#bst-team-levels-box, #bst-invite-fallback") &&
+              (btn.textContent || "").includes("عرض الفريق")
+            );
+            if (!teamBtn) return;
+
+            const nextTxt = `عرض الفريق (${totalCount})`;
+            if (teamBtn.textContent !== nextTxt) teamBtn.textContent = nextTxt;
+
+            if (teamBtn.parentElement) {
+              let box = document.getElementById("bst-team-levels-box");
+              if (!box) {
+                box = document.createElement("div");
+                box.id = "bst-team-levels-box";
+                teamBtn.parentElement.insertBefore(box, teamBtn.nextSibling);
               }
-            });
+              box.style.cssText =
+                "margin:10px 0 6px;padding:12px;border-radius:14px;background:#14120c;border:1px solid rgba(247,201,72,0.38);display:grid;gap:8px;";
+              box.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:#d6c79c;">
+                  <span>رمز الدعوة</span>
+                  <strong dir="ltr" style="color:#f7c948;">${myCode}</strong>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:800;color:#f7c948;">
+                  <span>عدد أعضاء الفريق</span>
+                  <span>${totalCount}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;font-size:11.5px;">
+                  <div style="background:#0d0c09;border:1px solid rgba(247,201,72,0.22);border-radius:10px;padding:7px;">
+                    <div style="color:#c9bfa6;">L1</div>
+                    <strong style="color:#f7c948;font-size:14px;">${l1Count}</strong>
+                  </div>
+                  <div style="background:#0d0c09;border:1px solid rgba(247,201,72,0.22);border-radius:10px;padding:7px;">
+                    <div style="color:#c9bfa6;">L2</div>
+                    <strong style="color:#f7c948;font-size:14px;">${l2Count}</strong>
+                  </div>
+                  <div style="background:#0d0c09;border:1px solid rgba(247,201,72,0.22);border-radius:10px;padding:7px;">
+                    <div style="color:#c9bfa6;">L3</div>
+                    <strong style="color:#f7c948;font-size:14px;">${l3Count}</strong>
+                  </div>
+                </div>
+              `;
+            }
           } finally {
             referralSyncInFlight = false;
           }
@@ -1447,6 +1566,7 @@
           const code = captureInviteFromUrl();
           removeFloatingSwitcher();
           wireAppDownloadButtons();
+          hideDepositReceiptAndTxFields();
           syncRip();
           mountBankSections();
           syncVipFromDatabase(true);
@@ -1491,8 +1611,10 @@
         window.__bstUiTimer = setInterval(() => {
           if (!document.body) return;
           try {
-            document.querySelectorAll("#bst-team-levels-box, #bst-team-card").forEach((el) => el.remove());
+            const oldCard = document.getElementById("bst-team-card");
+            if (oldCard) oldCard.remove();
             wireAppDownloadButtons();
+            hideDepositReceiptAndTxFields();
             const txt = document.body.innerText || "";
             if (txt.includes("سحب الأموال") && !txt.includes("رقم RIB للدفع") && !txt.includes("تأكيد طلب الإيداع")) {
               mountCleanWithdrawScreen();
