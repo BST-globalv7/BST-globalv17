@@ -1252,6 +1252,22 @@
           return { ok: res.ok, status: res.status, data };
         }
 
+        async function claimSavedReferralIfNeeded(auth) {
+          if (!auth || !auth.token || !auth.userId) return;
+          let code = "";
+          try { code = (localStorage.getItem(REF_STORAGE_KEY) || "").trim(); } catch (_) {}
+          if (!code) return;
+          const flagKey = `bst_ref_claimed_${auth.userId}`;
+          try { if (localStorage.getItem(flagKey) === "1") return; } catch (_) {}
+
+          try {
+            const res = await callRpc("claim_referral", { p_code: code }, auth.token);
+            if (res.ok && res.data === true) {
+              try { localStorage.setItem(flagKey, "1"); } catch (_) {}
+            }
+          } catch (_) {}
+        }
+
         async function syncReferralTeamCard() {
           const oldCard = document.getElementById("bst-team-card");
           if (oldCard) oldCard.remove();
@@ -1272,20 +1288,29 @@
 
           referralSyncInFlight = true;
           try {
+            await claimSavedReferralIfNeeded(auth);
+
+            const BLOCKED_CODES = new Set(["GLOBAL", "BSTGLOBAL", "COPY", "INVITE", "SHARE", "LINK", "TEAM"]);
+            let domCode = "";
+
             const codeLabel = Array.from(document.querySelectorAll("div, span, p, strong")).find((el) =>
               !el.closest("#bst-team-levels-box, #bst-invite-fallback") &&
               (el.textContent || "").includes("رمز الدعوة الخاص بي")
             );
-            let domCode = "";
             if (codeLabel && codeLabel.parentElement) {
-              const m = (codeLabel.parentElement.innerText || "").match(/\b[A-Z0-9]{5,12}\b/i);
-              if (m && !m[0].toLowerCase().includes("copy")) domCode = m[0].trim();
+              const candidates = (codeLabel.parentElement.innerText || "").match(/\b[A-Z0-9]{5,12}\b/gi) || [];
+              domCode =
+                candidates
+                  .map((c) => c.trim().toUpperCase())
+                  .find((c) => !BLOCKED_CODES.has(c) && /\d/.test(c)) || "";
             }
             if (!domCode) {
-              const codeEl = Array.from(document.querySelectorAll("div, span")).find((el) =>
-                !el.closest("#bst-team-levels-box, #bst-invite-fallback") && /^\d{5,10}$/.test((el.textContent || "").trim())
-              );
-              domCode = codeEl ? codeEl.textContent.trim() : "";
+              const codeEl = Array.from(document.querySelectorAll("div, span, strong")).find((el) => {
+                if (el.closest("#bst-team-levels-box, #bst-invite-fallback")) return false;
+                const t = (el.textContent || "").trim().toUpperCase();
+                return /^[A-Z0-9]{5,12}$/.test(t) && !BLOCKED_CODES.has(t) && /\d/.test(t);
+              });
+              domCode = codeEl ? codeEl.textContent.trim().toUpperCase() : "";
             }
 
             let dbCode = "";
@@ -1296,11 +1321,12 @@
               );
               if (pRes.ok) {
                 const rows = await pRes.json();
-                dbCode = String((rows && rows[0] && rows[0].referral_code) || "").trim();
+                const rawDb = String((rows && rows[0] && rows[0].referral_code) || "").trim().toUpperCase();
+                if (rawDb && !BLOCKED_CODES.has(rawDb)) dbCode = rawDb;
               }
             } catch (_) {}
 
-            const myCode = domCode || dbCode;
+            const myCode = dbCode || domCode;
             if (!myCode) return;
 
             if (domCode && domCode !== dbCode) {
@@ -1313,7 +1339,7 @@
                     "Content-Type": "application/json",
                     Prefer: "return=minimal",
                   },
-                  body: JSON.stringify({ referral_code: domCode }),
+                  body: JSON.stringify({ referral_code: myCode }),
                 });
               } catch (_) {}
             }
