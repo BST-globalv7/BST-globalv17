@@ -1272,7 +1272,23 @@
 
           referralSyncInFlight = true;
           try {
-            let myCode = "";
+            const codeLabel = Array.from(document.querySelectorAll("div, span, p, strong")).find((el) =>
+              !el.closest("#bst-team-levels-box, #bst-invite-fallback") &&
+              (el.textContent || "").includes("رمز الدعوة الخاص بي")
+            );
+            let domCode = "";
+            if (codeLabel && codeLabel.parentElement) {
+              const m = (codeLabel.parentElement.innerText || "").match(/\b[A-Z0-9]{5,12}\b/i);
+              if (m && !m[0].toLowerCase().includes("copy")) domCode = m[0].trim();
+            }
+            if (!domCode) {
+              const codeEl = Array.from(document.querySelectorAll("div, span")).find((el) =>
+                !el.closest("#bst-team-levels-box, #bst-invite-fallback") && /^\d{5,10}$/.test((el.textContent || "").trim())
+              );
+              domCode = codeEl ? codeEl.textContent.trim() : "";
+            }
+
+            let dbCode = "";
             try {
               const pRes = await origFetch(
                 `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}&select=referral_code&limit=1`,
@@ -1280,17 +1296,27 @@
               );
               if (pRes.ok) {
                 const rows = await pRes.json();
-                myCode = String((rows && rows[0] && rows[0].referral_code) || "").trim();
+                dbCode = String((rows && rows[0] && rows[0].referral_code) || "").trim();
               }
             } catch (_) {}
 
-            if (!myCode) {
-              const codeEl = Array.from(document.querySelectorAll("div, span")).find((el) =>
-                !el.closest("#bst-team-levels-box, #bst-invite-fallback") && /^\d{5,10}$/.test((el.textContent || "").trim())
-              );
-              myCode = codeEl ? codeEl.textContent.trim() : "";
-            }
+            const myCode = domCode || dbCode;
             if (!myCode) return;
+
+            if (domCode && domCode !== dbCode) {
+              try {
+                await origFetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}`, {
+                  method: "PATCH",
+                  headers: {
+                    apikey: SUPABASE_ANON_KEY,
+                    Authorization: `Bearer ${auth.token}`,
+                    "Content-Type": "application/json",
+                    Prefer: "return=minimal",
+                  },
+                  body: JSON.stringify({ referral_code: domCode }),
+                });
+              } catch (_) {}
+            }
 
             try { localStorage.setItem(REF_STORAGE_KEY, myCode); } catch (_) {}
             const fullUrl = buildCleanInviteUrl(myCode);
