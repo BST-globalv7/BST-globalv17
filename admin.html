@@ -360,8 +360,7 @@
       <button id="loginBtn" type="button">دخول</button>
       <div id="loginMsg" class="msg hidden"></div>
     </div>
-
-    <div id="panelBox" class="hidden">
+        <div id="panelBox" class="hidden">
       <div class="vip-hero-card">
         <div class="vip-hero-header">
           <div class="vip-hero-title">
@@ -392,7 +391,6 @@
         <div id="vipStatsTableWrap"></div>
       </div>
 
-      <!-- قسم الفرق والمستخدمين والربح -->
       <div class="section-accordion">
         <button class="accordion-trigger" type="button" data-target="teamsBody">
           <span class="accordion-right">
@@ -548,7 +546,6 @@
         </div>
       </div>
 
-      <!-- قسم جديد: إدارة اللاعبين (خصم رصيد + حظر/تفعيل) -->
       <div class="section-accordion">
         <button class="accordion-trigger" type="button" data-target="playersBody">
           <span class="accordion-right">
@@ -578,7 +575,6 @@
         </div>
       </div>
 
-      <!-- قسم جديد: تعديل باقات VIP مباشرة -->
       <div class="section-accordion">
         <button class="accordion-trigger" type="button" data-target="vipManageBody">
           <span class="accordion-right">
@@ -608,7 +604,6 @@
         </div>
       </div>
 
-      <!-- قسم جديد: التحكم في عجلة الحظ (بدون BaridiMob) -->
       <div class="section-accordion">
         <button class="accordion-trigger" type="button" data-target="rouletteBody">
           <span class="accordion-right">
@@ -869,7 +864,7 @@
       try {
         const [profilesRows, ordersRows, vipSubsRows, activePkgsRows] = await Promise.all([
           sbFetch("/rest/v1/profiles?select=*&limit=3000"),
-          sbFetch("/rest/v1/orders?status=eq.completed&select=user_id,type,amount&limit=6000"),
+          sbFetch("/rest/v1/orders?status=in.(approved,completed)&select=user_id,type,amount&limit=6000"),
           safeFetchList("/rest/v1/vip_subscriptions?select=*&limit=5000"),
           safeFetchList("/rest/v1/active_packages?select=*&limit=5000")
         ]);
@@ -1258,18 +1253,36 @@
       const msgEl = document.getElementById("depositsActionMsg");
       try {
         showMsg(msgEl, "جاري تحديث طلب الإيداع...");
+
         if (status === "rejected") {
-          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "rejected" }) });
+          const rpcReject = await sbFetch("/rest/v1/rpc/reject_deposit_order", {
+            method: "POST",
+            body: JSON.stringify({ p_order_id: String(orderId) })
+          });
+          if (rpcReject && rpcReject.ok === false) {
+            throw new Error(rpcReject.error || "تعذر رفض الطلب");
+          }
           showMsg(msgEl, "تم رفض طلب الإيداع " + orderId);
-          await loadDeposits();
+          await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]);
           return;
         }
-        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "completed" }) });
-        if (!Array.isArray(updated) || !updated.length) { showMsg(msgEl, "تمت معالجة هذا الطلب مسبقاً."); await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]); return; }
-        const targetUser = (email && email !== "غير متوفر") ? email : userId;
-        const rpcResult = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", { method: "POST", body: JSON.stringify({ p_user_input: targetUser, p_amount: amount }) });
-        showMsg(msgEl, "تم قبول الإيداع وإضافة الرصيد بنجاح: " + JSON.stringify(rpcResult));
-        await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]);
+
+        const rpcApprove = await sbFetch("/rest/v1/rpc/approve_deposit_order", {
+          method: "POST",
+          body: JSON.stringify({ p_order_id: String(orderId) })
+        });
+
+        if (!rpcApprove || rpcApprove.ok === false) {
+          throw new Error((rpcApprove && rpcApprove.error) || "فشل قبول الإيداع");
+        }
+
+        if (rpcApprove.already_approved) {
+          showMsg(msgEl, "تمت معالجة هذا الطلب مسبقاً.");
+        } else {
+          showMsg(msgEl, "تم قبول الإيداع وإضافة الرصيد بنجاح.");
+        }
+
+        await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics(), loadVipStats()]);
       } catch (err) {
         showMsg(msgEl, "تعذر إتمام العملية: " + err.message);
       }
@@ -1280,7 +1293,7 @@
       const totalCountEl = document.getElementById("approvedTotalCount");
       list.innerHTML = '<div class="msg">جاري التحميل...</div>';
       try {
-        const rows = await sbFetch("/rest/v1/orders?status=eq.completed&order=created_at.desc&limit=500");
+        const rows = await sbFetch("/rest/v1/orders?status=in.(approved,completed)&order=created_at.desc&limit=500");
         const arr = Array.isArray(rows) ? rows : [];
         totalCountEl.textContent = formatNum(arr.length);
         let depSum = 0, depCount = 0, witSum = 0, witCount = 0;
