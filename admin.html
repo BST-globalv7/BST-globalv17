@@ -54,7 +54,7 @@
 
     label { display: block; margin: 10px 0 6px; font-size: 13px; color: var(--text-muted); }
 
-    input {
+    input, select {
       width: 100%;
       padding: 12px 14px;
       border-radius: 10px;
@@ -64,7 +64,7 @@
       font-size: 15px;
       outline: none;
     }
-    input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(245, 196, 67, 0.16); }
+    input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(245, 196, 67, 0.16); }
 
     button {
       width: 100%;
@@ -88,7 +88,7 @@
       border: 1px solid var(--border-gold);
       font-weight: 700;
     }
-        .msg {
+    .msg {
       margin-top: 12px;
       padding: 12px;
       border-radius: 10px;
@@ -252,11 +252,12 @@
 
     .row { border: 1px solid rgba(245, 196, 67, 0.22); border-radius: 12px; padding: 12px; margin-top: 10px; background: #0c0c10; }
     .row div { margin-top: 4px; font-size: 14px; word-break: break-word; }
-    .row-actions { display: flex; gap: 8px; margin-top: 10px; }
-    .row-actions button { margin-top: 0; padding: 10px; font-size: 13px; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .row-actions button { flex: 1; min-width: 120px; margin-top: 0; padding: 10px; font-size: 13px; }
     .approve { background: var(--green); color: #07130b; }
     .reject { background: var(--red); color: #fff; }
     .badge-ok { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.16); color: #4ade80; font-size: 12px; font-weight: 700; }
+    .badge-ban { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(239, 68, 68, 0.18); color: #f87171; font-size: 12px; font-weight: 700; }
     .badge-team { display: inline-block; padding: 3px 8px; border-radius: 6px; background: rgba(245, 196, 67, 0.16); color: var(--gold-bright); font-size: 12px; font-weight: 700; }
     a.receipt-link { color: var(--gold-bright); text-decoration: underline; }
 
@@ -279,7 +280,7 @@
       margin-top: 12px;
       align-items: center;
     }
-    .team-toolbar input { flex: 1; min-width: 200px; margin-top: 0; }
+    .team-toolbar input, .team-toolbar select { flex: 1; min-width: 200px; margin-top: 0; }
     .team-toolbar button { width: auto; margin-top: 0; padding: 11px 14px; font-size: 13px; }
 
     .owner-lookup-card {
@@ -295,10 +296,7 @@
       color: var(--gold-bright);
       margin-bottom: 8px;
     }
-    .vip-matrix-wrap {
-      overflow-x: auto;
-      margin-top: 10px;
-    }
+    .vip-matrix-wrap { overflow-x: auto; margin-top: 10px; }
     .vip-matrix-table {
       width: 100%;
       border-collapse: collapse;
@@ -320,59 +318,29 @@
       font-weight: 800;
     }
 
-    .levels-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 8px;
-    }
+    .levels-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
     .level-pill {
-      background: #14141b;
-      border: 1px solid rgba(245, 196, 67, 0.24);
-      border-radius: 10px;
-      padding: 8px;
-      text-align: center;
-      font-size: 12px;
+      background: #14141b; border: 1px solid rgba(245, 196, 67, 0.24);
+      border-radius: 10px; padding: 8px; text-align: center; font-size: 12px;
     }
     .level-pill strong { display: block; font-size: 15px; color: var(--gold-bright); margin-top: 2px; }
 
-    .fin-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 8px;
-    }
+    .fin-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
     .fin-pill {
-      background: #111116;
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      border-radius: 10px;
-      padding: 8px;
-      text-align: center;
-      font-size: 12px;
+      background: #111116; border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px; padding: 8px; text-align: center; font-size: 12px;
     }
     .fin-pill strong { display: block; font-size: 14px; margin-top: 2px; }
     .profit-pos { color: #4ade80; }
     .profit-neg { color: #f87171; }
 
     .bank-preview-box {
-      margin-top: 8px;
-      padding: 10px;
-      border-radius: 10px;
-      background: #0b0b0f;
-      border: 1px dashed rgba(245, 196, 67, 0.35);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 12px;
-      color: var(--text-muted);
+      margin-top: 8px; padding: 10px; border-radius: 10px;
+      background: #0b0b0f; border: 1px dashed rgba(245, 196, 67, 0.35);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12px; color: var(--text-muted);
     }
-    .bank-preview-box img {
-      max-height: 54px;
-      max-width: 140px;
-      object-fit: contain;
-      border-radius: 6px;
-    }
+    .bank-preview-box img { max-height: 54px; max-width: 140px; object-fit: contain; border-radius: 6px; }
 
     @media (max-width: 620px) {
       .vip-top-kpis, .stats-grid, .levels-grid, .fin-grid { grid-template-columns: 1fr; }
@@ -545,8 +513,7 @@
           <div id="depositsList"></div>
         </div>
       </div>
-
-      <div class="section-accordion">
+            <div class="section-accordion">
         <button class="accordion-trigger" type="button" data-target="approvedBody">
           <span class="accordion-right">
             <span class="accordion-icon">📄</span>
@@ -581,6 +548,95 @@
         </div>
       </div>
 
+      <!-- قسم جديد: إدارة اللاعبين (خصم رصيد + حظر/تفعيل) -->
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="playersBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">🛡️</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">إدارة اللاعبين (خصم رصيد + حظر/تفعيل)</span>
+          </span>
+          <span class="accordion-counter">
+            <div class="c-label">اللاعبون</div>
+            <div id="playersCount" class="c-val">0</div>
+          </span>
+        </button>
+        <div id="playersBody" class="accordion-body hidden">
+          <label for="deductUserInput">خصم رصيد يدوي (Email / UUID)</label>
+          <input id="deductUserInput" type="text" placeholder="player@example.com أو UUID" />
+          <label for="deductAmountInput">مبلغ الخصم</label>
+          <input id="deductAmountInput" type="number" step="0.01" placeholder="100" />
+          <button id="deductBalanceBtn" type="button">خصم الرصيد</button>
+          <div id="deductMsg" class="msg hidden"></div>
+
+          <div class="team-toolbar">
+            <input id="playerSearchInput" type="text" placeholder="بحث عن لاعب بالبريد أو UUID..." />
+            <button id="refreshPlayersBtn" class="secondary" type="button">تحديث اللاعبين</button>
+          </div>
+          <div id="playersMsg" class="msg hidden"></div>
+          <div id="playersList"></div>
+        </div>
+      </div>
+
+      <!-- قسم جديد: تعديل باقات VIP مباشرة -->
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="vipManageBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">💎</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">تعديل باقات VIP للمستخدمين</span>
+          </span>
+        </button>
+        <div id="vipManageBody" class="accordion-body hidden">
+          <label for="vipTargetUser">البريد الإلكتروني أو UUID للمستخدم</label>
+          <input id="vipTargetUser" type="text" placeholder="player@example.com أو UUID" />
+          <label for="vipPlanSelect">الباقة (VIP 1 – VIP 8)</label>
+          <select id="vipPlanSelect">
+            <option value="VIP1">VIP1</option>
+            <option value="VIP2">VIP2</option>
+            <option value="VIP3">VIP3</option>
+            <option value="VIP4">VIP4</option>
+            <option value="VIP5">VIP5</option>
+            <option value="VIP6">VIP6</option>
+            <option value="VIP7">VIP7</option>
+            <option value="VIP8">VIP8</option>
+          </select>
+          <label for="vipPlanAmount">قيمة الاشتراك (اختياري)</label>
+          <input id="vipPlanAmount" type="number" step="0.01" placeholder="500" />
+          <button id="assignVipBtn" type="button">تفعيل / تحديث الباقة</button>
+          <div id="vipAssignMsg" class="msg hidden"></div>
+        </div>
+      </div>
+
+      <!-- قسم جديد: التحكم في عجلة الحظ (بدون BaridiMob) -->
+      <div class="section-accordion">
+        <button class="accordion-trigger" type="button" data-target="rouletteBody">
+          <span class="accordion-right">
+            <span class="accordion-icon">🎡</span>
+            <span class="accordion-divider"></span>
+            <span class="accordion-title">التحكم في عجلة الحظ (Roulette)</span>
+          </span>
+        </button>
+        <div id="rouletteBody" class="accordion-body hidden">
+          <label for="wheelFirstSpinEnabled">لفة الدخول الأول (wheel_first_spin_enabled)</label>
+          <select id="wheelFirstSpinEnabled">
+            <option value="true">مفعّلة (true)</option>
+            <option value="false">معطّلة (false)</option>
+          </select>
+          <label for="wheelTuesdayBonusEnabled">لفة الثلاثاء الإضافية (wheel_tuesday_bonus_enabled)</label>
+          <select id="wheelTuesdayBonusEnabled">
+            <option value="true">مفعّلة (true)</option>
+            <option value="false">معطّلة (false)</option>
+          </select>
+          <label for="wheelFixedReward">قيمة الجائزة الثابتة (wheel_fixed_reward)</label>
+          <input id="wheelFixedReward" type="text" dir="ltr" placeholder="0.1" />
+          <button id="saveWheelBtn" type="button">حفظ إعدادات العجلة</button>
+          <button id="refreshWheelBtn" class="secondary" type="button">إعادة تحميل إعدادات وسجل العجلة</button>
+          <div id="wheelMsg" class="msg hidden"></div>
+          <div id="wheelSpinsList"></div>
+        </div>
+      </div>
+
       <div class="box">
         <button id="logoutBtn" class="secondary" type="button">تسجيل الخروج</button>
       </div>
@@ -594,6 +650,7 @@
 
     let accessToken = "";
     let cachedTeamsData = [];
+    let cachedProfilesData = [];
     let onlyTeamsFilter = true;
     let lastSelectedOwnerEmail = "";
 
@@ -642,32 +699,15 @@
 
     function getRib(r) {
       return (
-        r["الحساب البنكي"] ||
-        r["الحساب_البنكي"] ||
-        r.rib ||
-        r.rip ||
-        r.bank_rib ||
-        r.account_number ||
-        r.iban ||
-        r.destination ||
-        r.account ||
-        r.wallet ||
-        ""
+        r["الحساب البنكي"] || r["الحساب_البنكي"] || r.rib || r.rip ||
+        r.bank_rib || r.account_number || r.iban || r.destination || r.account || r.wallet || ""
       );
     }
 
     function getTxRef(r) {
       return (
-        r["معرف المعاملة"] ||
-        r["معرف_المعاملة"] ||
-        r.transaction_id ||
-        r.tx_ref ||
-        r.tx_id ||
-        r.transaction_ref ||
-        r.operation_code ||
-        r.reference ||
-        r.order_code ||
-        ""
+        r["معرف المعاملة"] || r["معرف_المعاملة"] || r.transaction_id || r.tx_ref ||
+        r.tx_id || r.transaction_ref || r.operation_code || r.reference || r.order_code || ""
       );
     }
 
@@ -699,14 +739,10 @@
         "Content-Type": "application/json",
         ...(options.headers || {})
       };
-      if (accessToken) {
-        headers["Authorization"] = "Bearer " + accessToken;
-      }
+      if (accessToken) headers["Authorization"] = "Bearer " + accessToken;
       const res = await fetch(SUPABASE_URL + path, { ...options, headers });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.msg || data.message || data.error_description || ("HTTP " + res.status));
-      }
+      if (!res.ok) throw new Error(data.msg || data.message || data.error_description || ("HTTP " + res.status));
       return data;
     }
 
@@ -726,17 +762,11 @@
           "/rest/v1/site_settings?key=in.(rib_cih,rib_albarid_bank,rib_wafa_cash,rib_bmce,bank_logo_bmce,bank_img_bmce)&select=key,value"
         );
         const map = {
-          rib_cih: "",
-          rib_albarid_bank: "",
-          rib_wafa_cash: "",
-          rib_bmce: "",
-          bank_logo_bmce: "",
-          bank_img_bmce: ""
+          rib_cih: "", rib_albarid_bank: "", rib_wafa_cash: "",
+          rib_bmce: "", bank_logo_bmce: "", bank_img_bmce: ""
         };
         if (Array.isArray(rows)) {
-          rows.forEach((r) => {
-            if (r && r.key in map) map[r.key] = String(r.value || "").trim();
-          });
+          rows.forEach((r) => { if (r && r.key in map) map[r.key] = String(r.value || "").trim(); });
         }
         document.getElementById("ribCihInput").value = map.rib_cih;
         document.getElementById("ribBaridInput").value = map.rib_albarid_bank;
@@ -752,22 +782,15 @@
 
     async function saveBankRibs() {
       const ribsMsg = document.getElementById("ribsMsg");
-      const cihVal = document.getElementById("ribCihInput").value.trim();
-      const baridVal = document.getElementById("ribBaridInput").value.trim();
-      const wafaVal = document.getElementById("ribWafaInput").value.trim();
-      const bmceRibVal = document.getElementById("ribBmceInput").value.trim();
-      const bmceLogoVal = document.getElementById("logoBmceInput").value.trim();
-      const bmceImgVal = document.getElementById("imgBmceInput").value.trim();
-
       try {
         showMsg(ribsMsg, "جاري حفظ أرقام RIB والصور...");
         const payload = [
-          { key: "rib_cih", value: cihVal },
-          { key: "rib_albarid_bank", value: baridVal },
-          { key: "rib_wafa_cash", value: wafaVal },
-          { key: "rib_bmce", value: bmceRibVal },
-          { key: "bank_logo_bmce", value: bmceLogoVal },
-          { key: "bank_img_bmce", value: bmceImgVal }
+          { key: "rib_cih", value: document.getElementById("ribCihInput").value.trim() },
+          { key: "rib_albarid_bank", value: document.getElementById("ribBaridInput").value.trim() },
+          { key: "rib_wafa_cash", value: document.getElementById("ribWafaInput").value.trim() },
+          { key: "rib_bmce", value: document.getElementById("ribBmceInput").value.trim() },
+          { key: "bank_logo_bmce", value: document.getElementById("logoBmceInput").value.trim() },
+          { key: "bank_img_bmce", value: document.getElementById("imgBmceInput").value.trim() }
         ];
         await sbFetch("/rest/v1/site_settings?on_conflict=key", {
           method: "POST",
@@ -788,12 +811,7 @@
       const loginMsg = document.getElementById("loginMsg");
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
-
-      if (!email || !password) {
-        showMsg(loginMsg, "أدخل البريد الإلكتروني وكلمة المرور.");
-        return;
-      }
-
+      if (!email || !password) { showMsg(loginMsg, "أدخل البريد الإلكتروني وكلمة المرور."); return; }
       try {
         showMsg(loginMsg, "جاري تسجيل الدخول...");
         const data = await sbFetch("/auth/v1/token?grant_type=password", {
@@ -804,12 +822,8 @@
         document.getElementById("loginBox").classList.add("hidden");
         document.getElementById("panelBox").classList.remove("hidden");
         await Promise.all([
-          loadBankRibs(),
-          loadWithdrawals(),
-          loadDeposits(),
-          loadApprovedOrders(),
-          loadVipStats(),
-          loadTeamsAnalytics()
+          loadBankRibs(), loadWithdrawals(), loadDeposits(),
+          loadApprovedOrders(), loadVipStats(), loadTeamsAnalytics(), loadWheelSettingsAndSpins()
         ]);
       } catch (err) {
         showMsg(loginMsg, "خطأ في الدخول: " + err.message);
@@ -818,59 +832,31 @@
 
     function buildVipMiniTable(rows) {
       const body = rows.map((r) => `
-        <tr>
-          <td class="vip-tier-badge">${escapeHtml(r.plan_code)}</td>
-          <td>${escapeHtml(formatNum(r.users_count))}</td>
-        </tr>
+        <tr><td class="vip-tier-badge">${escapeHtml(r.plan_code)}</td><td>${escapeHtml(formatNum(r.users_count))}</td></tr>
       `).join("");
-      return `
-        <table class="vip-sub-table">
-          <thead>
-            <tr>
-              <th>الباقة</th>
-              <th>عدد المشتركين</th>
-            </tr>
-          </thead>
-          <tbody>${body}</tbody>
-        </table>
-      `;
+      return `<table class="vip-sub-table"><thead><tr><th>الباقة</th><th>عدد المشتركين</th></tr></thead><tbody>${body}</tbody></table>`;
     }
 
     async function loadVipStats() {
       const wrap = document.getElementById("vipStatsTableWrap");
       wrap.innerHTML = '<div class="msg">جاري تحميل إحصاءات الباقات...</div>';
       try {
-        const rows = await sbFetch("/rest/v1/rpc/admin_vip_stats", {
-          method: "POST",
-          body: JSON.stringify({})
-        });
+        const rows = await sbFetch("/rest/v1/rpc/admin_vip_stats", { method: "POST", body: JSON.stringify({}) });
         const arr = Array.isArray(rows) ? rows : [];
-
         let totalUsers = 0, totalActive = 0, totalAmount = 0;
         const byCode = {};
         arr.forEach((r) => {
           totalUsers += Number(r.users_count || 0);
           totalActive += Number(r.active_count || 0);
           totalAmount += Number(r.total_amount || 0);
-          const key = String(r.plan_code || "").toUpperCase().replace(/\s+/g, "");
-          byCode[key] = r;
+          byCode[String(r.plan_code || "").toUpperCase().replace(/\s+/g, "")] = r;
         });
-
         document.getElementById("vipTotalUsers").textContent = formatNum(totalUsers);
         document.getElementById("vipTotalActive").textContent = formatNum(totalActive);
         document.getElementById("vipTotalAmount").textContent = formatNum(totalAmount);
-
-        const rightCodes = ["VIP1", "VIP2", "VIP3", "VIP4"];
-        const leftCodes = ["VIP5", "VIP6", "VIP7", "VIP8"];
-        const rightRows = rightCodes.map((c) => byCode[c] || { plan_code: c, users_count: 0 });
-        const leftRows = leftCodes.map((c) => byCode[c] || { plan_code: c, users_count: 0 });
-
-        wrap.innerHTML = `
-          <div class="vip-dual-grid">
-            ${buildVipMiniTable(rightRows)}
-            ${buildVipMiniTable(leftRows)}
-          </div>
-        `;
+        const rightRows = ["VIP1", "VIP2", "VIP3", "VIP4"].map((c) => byCode[c] || { plan_code: c, users_count: 0 });
+        const leftRows = ["VIP5", "VIP6", "VIP7", "VIP8"].map((c) => byCode[c] || { plan_code: c, users_count: 0 });
+        wrap.innerHTML = `<div class="vip-dual-grid">${buildVipMiniTable(rightRows)}${buildVipMiniTable(leftRows)}</div>`;
       } catch (err) {
         wrap.innerHTML = '<div class="msg">تعذر جلب إحصاءات الباقات: ' + escapeHtml(err.message) + '</div>';
       }
@@ -880,7 +866,6 @@
       const summaryMsg = document.getElementById("teamsSummaryMsg");
       const ownersCountEl = document.getElementById("teamsOwnersCount");
       list.innerHTML = '<div class="msg">جاري تحليل الفرق وباقات VIP والإيرادات والسحوبات...</div>';
-
       try {
         const [profilesRows, ordersRows, vipSubsRows, activePkgsRows] = await Promise.all([
           sbFetch("/rest/v1/profiles?select=*&limit=3000"),
@@ -888,8 +873,8 @@
           safeFetchList("/rest/v1/vip_subscriptions?select=*&limit=5000"),
           safeFetchList("/rest/v1/active_packages?select=*&limit=5000")
         ]);
-
         const profiles = Array.isArray(profilesRows) ? profilesRows : [];
+        cachedProfilesData = profiles;
         const orders = Array.isArray(ordersRows) ? ordersRows : [];
 
         const vipTierByUser = {};
@@ -897,26 +882,14 @@
           records.forEach((rec) => {
             const uid = rec.user_id || rec.profile_id || rec.id;
             if (!uid) return;
-            const rawLevel =
-              rec.vip_level ??
-              rec.tier ??
-              rec.plan_code ??
-              rec.plan_name ??
-              rec.package_name ??
-              rec.level ??
-              rec.status ??
-              "";
-            const tier = extractVipTier(rawLevel);
-            if (tier > 0) {
-              vipTierByUser[uid] = Math.max(vipTierByUser[uid] || 0, tier);
-            }
+            const tier = extractVipTier(rec.vip_level ?? rec.tier ?? rec.plan_code ?? rec.plan_name ?? rec.package_name ?? rec.level ?? rec.status ?? "");
+            if (tier > 0) vipTierByUser[uid] = Math.max(vipTierByUser[uid] || 0, tier);
           });
         };
         applyVipRecords(vipSubsRows);
         applyVipRecords(activePkgsRows);
 
-        const codeToId = {};
-        const idToProfile = {};
+        const codeToId = {}, idToProfile = {};
         profiles.forEach((p) => {
           idToProfile[p.id] = p;
           const code = String(p.referral_code || p.invite_code || "").trim().toUpperCase();
@@ -947,10 +920,7 @@
 
         const buildLevelVipBreakdown = (ids) => {
           const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 0: 0 };
-          ids.forEach((uid) => {
-            const t = vipTierByUser[uid] || 0;
-            counts[t] = (counts[t] || 0) + 1;
-          });
+          ids.forEach((uid) => { const t = vipTierByUser[uid] || 0; counts[t] = (counts[t] || 0) + 1; });
           return counts;
         };
 
@@ -959,55 +929,35 @@
           const l1Ids = l1Children[uid] || [];
           const l2Ids = l1Ids.flatMap((cid) => l1Children[cid] || []);
           const l3Ids = l2Ids.flatMap((cid) => l1Children[cid] || []);
-
-          const l1Count = l1Ids.length;
-          const l2Count = l2Ids.length;
-          const l3Count = l3Ids.length;
-          const totalTeam = l1Count + l2Count + l3Count;
-
+          const totalTeam = l1Ids.length + l2Ids.length + l3Ids.length;
           const fin = finByUser[uid] || { deposits: 0, withdrawals: 0 };
-          const profit = fin.deposits - fin.withdrawals;
-
           return {
             id: uid,
             email: String(p.email || p.identifier || "غير متوفر").trim(),
             referralCode: String(p.referral_code || p.invite_code || "").trim().toUpperCase() || "-",
             vipTier: vipTierByUser[uid] || 0,
-            l1Count,
-            l2Count,
-            l3Count,
-            totalTeam,
-            hasTeam: totalTeam > 0,
-            vipByLevel: {
-              L1: buildLevelVipBreakdown(l1Ids),
-              L2: buildLevelVipBreakdown(l2Ids),
-              L3: buildLevelVipBreakdown(l3Ids)
-            },
-            deposits: fin.deposits,
-            withdrawals: fin.withdrawals,
-            profit
+            isBanned: Boolean(p.is_banned || p.banned || p.status === "banned"),
+            balance: Number(p.balance ?? p.wallet_balance ?? 0),
+            l1Count: l1Ids.length, l2Count: l2Ids.length, l3Count: l3Ids.length,
+            totalTeam, hasTeam: totalTeam > 0,
+            vipByLevel: { L1: buildLevelVipBreakdown(l1Ids), L2: buildLevelVipBreakdown(l2Ids), L3: buildLevelVipBreakdown(l3Ids) },
+            deposits: fin.deposits, withdrawals: fin.withdrawals, profit: fin.deposits - fin.withdrawals
           };
         });
 
         enriched.sort((a, b) => b.totalTeam - a.totalTeam || b.profit - a.profit);
         cachedTeamsData = enriched;
-
         const ownersCount = enriched.filter((x) => x.hasTeam).length;
         ownersCountEl.textContent = formatNum(ownersCount);
+        document.getElementById("playersCount").textContent = formatNum(profiles.length);
 
         const totalDepositsAll = enriched.reduce((s, x) => s + x.deposits, 0);
         const totalWithdrawalsAll = enriched.reduce((s, x) => s + x.withdrawals, 0);
-        const totalProfitAll = totalDepositsAll - totalWithdrawalsAll;
-
-        showMsg(
-          summaryMsg,
-          `إجمالي المستخدمين: ${profiles.length} | أصحاب فرق: ${ownersCount} | مجموع الإيرادات: ${formatNum(totalDepositsAll)} | مجموع السحوبات: ${formatNum(totalWithdrawalsAll)} | الفرق (الربح): ${formatNum(totalProfitAll)}`
-        );
+        showMsg(summaryMsg, `إجمالي المستخدمين: ${profiles.length} | أصحاب فرق: ${ownersCount} | مجموع الإيرادات: ${formatNum(totalDepositsAll)} | مجموع السحوبات: ${formatNum(totalWithdrawalsAll)} | الفرق (الربح): ${formatNum(totalDepositsAll - totalWithdrawalsAll)}`);
 
         renderTeamsList();
-        if (lastSelectedOwnerEmail) {
-          renderOwnerReport(lastSelectedOwnerEmail, false);
-        }
+        renderPlayersList();
+        if (lastSelectedOwnerEmail) renderOwnerReport(lastSelectedOwnerEmail, false);
       } catch (err) {
         list.innerHTML = '<div class="msg">تعذر جلب إحصاءات الفرق: ' + escapeHtml(err.message) + '</div>';
       }
@@ -1016,164 +966,181 @@
     function renderOwnerReport(emailInput, showAlertIfMissing = true) {
       const wrap = document.getElementById("ownerReportWrap");
       const target = String(emailInput || "").trim().toLowerCase();
-      if (!target) {
-        if (showAlertIfMissing) {
-          wrap.innerHTML = '<div class="msg">أدخل البريد الإلكتروني لصاحب الفريق أولاً.</div>';
-        }
-        return;
-      }
+      if (!target) { if (showAlertIfMissing) wrap.innerHTML = '<div class="msg">أدخل البريد الإلكتروني لصاحب الفريق أولاً.</div>'; return; }
       lastSelectedOwnerEmail = target;
-
       const owner = cachedTeamsData.find((u) => u.email.toLowerCase() === target);
-      if (!owner) {
-        wrap.innerHTML = `<div class="msg">لم يتم العثور على حساب مرتبط بالإيميل: ${escapeHtml(emailInput)}</div>`;
-        return;
-      }
-
-      const levels = ["L1", "L2", "L3"];
-      const vipCols = [1, 2, 3, 4, 5, 6, 7, 8];
-
+      if (!owner) { wrap.innerHTML = `<div class="msg">لم يتم العثور على حساب مرتبط بالإيميل: ${escapeHtml(emailInput)}</div>`; return; }
+      const levels = ["L1", "L2", "L3"], vipCols = [1, 2, 3, 4, 5, 6, 7, 8];
       const rowsHtml = levels.map((lvl) => {
         const b = owner.vipByLevel[lvl] || {};
         const lvlCount = lvl === "L1" ? owner.l1Count : (lvl === "L2" ? owner.l2Count : owner.l3Count);
-        const cells = vipCols.map((v) => `<td>${formatNum(b[v] || 0)}</td>`).join("");
-        return `
-          <tr>
-            <td class="vip-tier-badge">${lvl}</td>
-            <td><strong>${formatNum(lvlCount)}</strong></td>
-            ${cells}
-            <td>${formatNum(b[0] || 0)}</td>
-          </tr>
-        `;
+        return `<tr><td class="vip-tier-badge">${lvl}</td><td><strong>${formatNum(lvlCount)}</strong></td>${vipCols.map((v) => `<td>${formatNum(b[v] || 0)}</td>`).join("")}<td>${formatNum(b[0] || 0)}</td></tr>`;
       }).join("");
-
-      const vipTotals = vipCols.map((v) =>
-        levels.reduce((sum, lvl) => sum + Number((owner.vipByLevel[lvl] && owner.vipByLevel[lvl][v]) || 0), 0)
-      );
+      const vipTotals = vipCols.map((v) => levels.reduce((sum, lvl) => sum + Number((owner.vipByLevel[lvl] && owner.vipByLevel[lvl][v]) || 0), 0));
       const noVipTotal = levels.reduce((sum, lvl) => sum + Number((owner.vipByLevel[lvl] && owner.vipByLevel[lvl][0]) || 0), 0);
-
       wrap.innerHTML = `
         <div class="row" style="margin-top:10px;">
-          <div>
-            <span class="badge-team">تقرير صاحب الفريق</span>
-            <strong>البريد:</strong> ${escapeHtml(owner.email)} |
-            <strong>الكود:</strong> <span class="highlight-rib">${escapeHtml(owner.referralCode)}</span> |
-            <strong>باقته:</strong> ${owner.vipTier > 0 ? `VIP ${owner.vipTier}` : "بدون VIP"}
-          </div>
-          <div class="levels-grid">
-            <div class="level-pill">مسجلون L1<strong>${formatNum(owner.l1Count)}</strong></div>
-            <div class="level-pill">مسجلون L2<strong>${formatNum(owner.l2Count)}</strong></div>
-            <div class="level-pill">مسجلون L3<strong>${formatNum(owner.l3Count)}</strong></div>
-          </div>
-          <div class="vip-matrix-wrap">
-            <table class="vip-matrix-table">
-              <thead>
-                <tr>
-                  <th>المستوى</th>
-                  <th>العدد</th>
-                  <th>VIP 1</th>
-                  <th>VIP 2</th>
-                  <th>VIP 3</th>
-                  <th>VIP 4</th>
-                  <th>VIP 5</th>
-                  <th>VIP 6</th>
-                  <th>VIP 7</th>
-                  <th>VIP 8</th>
-                  <th>بدون VIP</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rowsHtml}
-                <tr>
-                  <td class="vip-tier-badge">المجموع</td>
-                  <td><strong>${formatNum(owner.totalTeam)}</strong></td>
-                  ${vipTotals.map((t) => `<td><strong>${formatNum(t)}</strong></td>`).join("")}
-                  <td><strong>${formatNum(noVipTotal)}</strong></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
+          <div><span class="badge-team">تقرير صاحب الفريق</span> <strong>البريد:</strong> ${escapeHtml(owner.email)} | <strong>الكود:</strong> <span class="highlight-rib">${escapeHtml(owner.referralCode)}</span> | <strong>باقته:</strong> ${owner.vipTier > 0 ? `VIP ${owner.vipTier}` : "بدون VIP"}</div>
+          <div class="levels-grid"><div class="level-pill">مسجلون L1<strong>${formatNum(owner.l1Count)}</strong></div><div class="level-pill">مسجلون L2<strong>${formatNum(owner.l2Count)}</strong></div><div class="level-pill">مسجلون L3<strong>${formatNum(owner.l3Count)}</strong></div></div>
+          <div class="vip-matrix-wrap"><table class="vip-matrix-table"><thead><tr><th>المستوى</th><th>العدد</th><th>VIP 1</th><th>VIP 2</th><th>VIP 3</th><th>VIP 4</th><th>VIP 5</th><th>VIP 6</th><th>VIP 7</th><th>VIP 8</th><th>بدون VIP</th></tr></thead><tbody>${rowsHtml}<tr><td class="vip-tier-badge">المجموع</td><td><strong>${formatNum(owner.totalTeam)}</strong></td>${vipTotals.map((t) => `<td><strong>${formatNum(t)}</strong></td>`).join("")}<td><strong>${formatNum(noVipTotal)}</strong></td></tr></tbody></table></div>
+        </div>`;
     }
 
     function renderTeamsList() {
       const list = document.getElementById("teamsList");
       const q = (document.getElementById("teamSearchInput").value || "").trim().toLowerCase();
-
       const filtered = cachedTeamsData.filter((item) => {
         if (onlyTeamsFilter && !item.hasTeam) return false;
         if (!q) return true;
-        return (
-          item.email.toLowerCase().includes(q) ||
-          item.referralCode.toLowerCase().includes(q) ||
-          item.id.toLowerCase().includes(q)
-        );
+        return item.email.toLowerCase().includes(q) || item.referralCode.toLowerCase().includes(q) || item.id.toLowerCase().includes(q);
       });
-
-      if (filtered.length === 0) {
-        list.innerHTML = '<div class="msg">لا توجد نتائج مطابقة للعرض الحالي.</div>';
-        return;
-      }
-
+      if (filtered.length === 0) { list.innerHTML = '<div class="msg">لا توجد نتائج مطابقة للعرض الحالي.</div>'; return; }
       list.innerHTML = "";
       filtered.forEach((item) => {
         const profitClass = item.profit >= 0 ? "profit-pos" : "profit-neg";
         const div = document.createElement("div");
         div.className = "row";
         div.innerHTML = `
-          <div>
-            <span class="${item.hasTeam ? "badge-team" : "badge-ok"}">${item.hasTeam ? "لديه فريق" : "بدون فريق"}</span>
-            <strong>البريد:</strong> ${escapeHtml(item.email)}
-          </div>
+          <div><span class="${item.hasTeam ? "badge-team" : "badge-ok"}">${item.hasTeam ? "لديه فريق" : "بدون فريق"}</span> <strong>البريد:</strong> ${escapeHtml(item.email)}</div>
           <div><strong>الكود:</strong> <span class="highlight-rib">${escapeHtml(item.referralCode)}</span> | <strong>UUID:</strong> ${escapeHtml(item.id)}</div>
-          <div class="levels-grid">
-            <div class="level-pill">المستوى L1<strong>${formatNum(item.l1Count)}</strong></div>
-            <div class="level-pill">المستوى L2<strong>${formatNum(item.l2Count)}</strong></div>
-            <div class="level-pill">المستوى L3<strong>${formatNum(item.l3Count)}</strong></div>
-          </div>
-          <div class="fin-grid">
-            <div class="fin-pill">مجموع الإيرادات<strong>${formatNum(item.deposits)}</strong></div>
-            <div class="fin-pill">مجموع السحوبات<strong>${formatNum(item.withdrawals)}</strong></div>
-            <div class="fin-pill">الفرق (الربح)<strong class="${profitClass}">${formatNum(item.profit)}</strong></div>
-          </div>
-        `;
+          <div class="levels-grid"><div class="level-pill">المستوى L1<strong>${formatNum(item.l1Count)}</strong></div><div class="level-pill">المستوى L2<strong>${formatNum(item.l2Count)}</strong></div><div class="level-pill">المستوى L3<strong>${formatNum(item.l3Count)}</strong></div></div>
+          <div class="fin-grid"><div class="fin-pill">مجموع الإيرادات<strong>${formatNum(item.deposits)}</strong></div><div class="fin-pill">مجموع السحوبات<strong>${formatNum(item.withdrawals)}</strong></div><div class="fin-pill">الفرق (الربح)<strong class="${profitClass}">${formatNum(item.profit)}</strong></div></div>`;
         list.appendChild(div);
       });
     }
 
-    document.getElementById("lookupOwnerBtn").addEventListener("click", () => {
-      renderOwnerReport(document.getElementById("ownerEmailInput").value, true);
-    });
-    document.getElementById("ownerEmailInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        renderOwnerReport(document.getElementById("ownerEmailInput").value, true);
+    function renderPlayersList() {
+      const list = document.getElementById("playersList");
+      const q = (document.getElementById("playerSearchInput")?.value || "").trim().toLowerCase();
+      const filtered = cachedTeamsData.filter((u) => !q || u.email.toLowerCase().includes(q) || u.id.toLowerCase().includes(q));
+      if (!filtered.length) { list.innerHTML = '<div class="msg">لا يوجد لاعبون مطابقون.</div>'; return; }
+      list.innerHTML = "";
+      filtered.slice(0, 60).forEach((u) => {
+        const div = document.createElement("div");
+        div.className = "row";
+        div.innerHTML = `
+          <div><span class="${u.isBanned ? "badge-ban" : "badge-ok"}">${u.isBanned ? "محظور" : "نشط"}</span> <strong>البريد:</strong> ${escapeHtml(u.email)}</div>
+          <div><strong>UUID:</strong> ${escapeHtml(u.id)} | <strong>الرصيد:</strong> ${escapeHtml(formatNum(u.balance))} | <strong>VIP:</strong> ${u.vipTier ? "VIP " + u.vipTier : "بدون"}</div>
+          <div class="row-actions">
+            <button class="${u.isBanned ? "approve" : "reject"}" type="button" onclick="toggleBanPlayer('${escapeHtml(u.id)}', ${!u.isBanned})">${u.isBanned ? "إلغاء الحظر" : "حظر الحساب"}</button>
+          </div>`;
+        list.appendChild(div);
+      });
+    }
+
+    window.toggleBanPlayer = async function (userId, nextBanned) {
+      const msgEl = document.getElementById("playersMsg");
+      try {
+        showMsg(msgEl, "جاري تحديث حالة الحساب...");
+        await sbFetch("/rest/v1/profiles?id=eq." + encodeURIComponent(userId), {
+          method: "PATCH",
+          headers: { "Prefer": "return=representation" },
+          body: JSON.stringify({ is_banned: nextBanned })
+        });
+        showMsg(msgEl, nextBanned ? "تم حظر الحساب بنجاح." : "تم إلغاء الحظر بنجاح.");
+        await loadTeamsAnalytics();
+      } catch (err) {
+        showMsg(msgEl, "تعذر تحديث حالة الحساب (تأكد من وجود عمود is_banned في profiles): " + err.message);
+      }
+    };
+
+    document.getElementById("deductBalanceBtn").addEventListener("click", async () => {
+      const msgEl = document.getElementById("deductMsg");
+      const userInput = document.getElementById("deductUserInput").value.trim();
+      const amount = Number(document.getElementById("deductAmountInput").value);
+      if (!userInput || !amount) { showMsg(msgEl, "أدخل المستخدم ومبلغ الخصم."); return; }
+      try {
+        showMsg(msgEl, "جاري خصم الرصيد...");
+        const res = await sbFetch("/rest/v1/rpc/admin_deduct_balance_smart", {
+          method: "POST", body: JSON.stringify({ p_user_input: userInput, p_amount: amount })
+        });
+        showMsg(msgEl, "تم الخصم بنجاح: " + JSON.stringify(res));
+        await loadTeamsAnalytics();
+      } catch (err) {
+        showMsg(msgEl, "تعذر خصم الرصيد: " + err.message);
       }
     });
+
+    document.getElementById("assignVipBtn").addEventListener("click", async () => {
+      const msgEl = document.getElementById("vipAssignMsg");
+      const target = document.getElementById("vipTargetUser").value.trim().toLowerCase();
+      const planCode = document.getElementById("vipPlanSelect").value;
+      const amount = Number(document.getElementById("vipPlanAmount").value || 0);
+      if (!target) { showMsg(msgEl, "أدخل البريد الإلكتروني أو UUID."); return; }
+      const found = cachedProfilesData.find((p) => String(p.email || p.identifier || "").toLowerCase() === target || String(p.id).toLowerCase() === target);
+      const userId = found ? found.id : target;
+      try {
+        showMsg(msgEl, "جاري تفعيل الباقة...");
+        await sbFetch("/rest/v1/vip_subscriptions", {
+          method: "POST",
+          headers: { "Prefer": "return=representation" },
+          body: JSON.stringify({ user_id: userId, plan_code: planCode, status: "active", amount })
+        });
+        showMsg(msgEl, `تم تفعيل ${planCode} للمستخدم ${userId}.`);
+        await Promise.all([loadVipStats(), loadTeamsAnalytics()]);
+      } catch (err) {
+        showMsg(msgEl, "تعذر تفعيل الباقة: " + err.message);
+      }
+    });
+
+    async function loadWheelSettingsAndSpins() {
+      const msgEl = document.getElementById("wheelMsg");
+      const listEl = document.getElementById("wheelSpinsList");
+      try {
+        const rows = await safeFetchList("/rest/v1/site_settings?key=in.(wheel_first_spin_enabled,wheel_tuesday_bonus_enabled,wheel_fixed_reward)&select=key,value");
+        const map = {};
+        rows.forEach((r) => { map[r.key] = String(r.value ?? ""); });
+        if (map.wheel_first_spin_enabled !== undefined) document.getElementById("wheelFirstSpinEnabled").value = map.wheel_first_spin_enabled;
+        if (map.wheel_tuesday_bonus_enabled !== undefined) document.getElementById("wheelTuesdayBonusEnabled").value = map.wheel_tuesday_bonus_enabled;
+        if (map.wheel_fixed_reward !== undefined) document.getElementById("wheelFixedReward").value = map.wheel_fixed_reward;
+
+        const spins = await safeFetchList("/rest/v1/wheel_spins?order=created_at.desc&limit=20");
+        if (!spins.length) { listEl.innerHTML = '<div class="msg">لا توجد دورات مسجلة في wheel_spins أو الجدول غير مفعّل.</div>'; return; }
+        listEl.innerHTML = spins.map((s) => `<div class="row"><div><strong>المستخدم:</strong> ${escapeHtml(s.user_id || "-")} | <strong>الجائزة:</strong> ${escapeHtml(s.reward ?? s.amount ?? "-")}</div></div>`).join("");
+      } catch (err) {
+        showMsg(msgEl, "تعذر تحميل إعدادات العجلة: " + err.message);
+      }
+    }
+
+    document.getElementById("saveWheelBtn").addEventListener("click", async () => {
+      const msgEl = document.getElementById("wheelMsg");
+      try {
+        showMsg(msgEl, "جاري حفظ إعدادات العجلة...");
+        await sbFetch("/rest/v1/site_settings?on_conflict=key", {
+          method: "POST",
+          headers: { "Prefer": "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify([
+            { key: "wheel_first_spin_enabled", value: document.getElementById("wheelFirstSpinEnabled").value },
+            { key: "wheel_tuesday_bonus_enabled", value: document.getElementById("wheelTuesdayBonusEnabled").value },
+            { key: "wheel_fixed_reward", value: document.getElementById("wheelFixedReward").value.trim() || "0.1" }
+          ])
+        });
+        showMsg(msgEl, "تم حفظ إعدادات عجلة الحظ بنجاح.");
+      } catch (err) {
+        showMsg(msgEl, "تعذر حفظ إعدادات العجلة: " + err.message);
+      }
+    });
+          document.getElementById("lookupOwnerBtn").addEventListener("click", () => renderOwnerReport(document.getElementById("ownerEmailInput").value, true));
+    document.getElementById("ownerEmailInput").addEventListener("keydown", (e) => { if (e.key === "Enter") renderOwnerReport(document.getElementById("ownerEmailInput").value, true); });
     document.getElementById("teamSearchInput").addEventListener("input", renderTeamsList);
+    document.getElementById("playerSearchInput").addEventListener("input", renderPlayersList);
     document.getElementById("toggleOnlyTeamsBtn").addEventListener("click", (e) => {
       onlyTeamsFilter = !onlyTeamsFilter;
       e.target.textContent = onlyTeamsFilter ? "عرض أصحاب الفرق فقط" : "عرض جميع المستخدمين";
       renderTeamsList();
     });
     document.getElementById("refreshTeamsBtn").addEventListener("click", loadTeamsAnalytics);
+    document.getElementById("refreshPlayersBtn").addEventListener("click", loadTeamsAnalytics);
+    document.getElementById("refreshWheelBtn").addEventListener("click", loadWheelSettingsAndSpins);
 
     document.getElementById("depositBtn").addEventListener("click", async () => {
       const depositMsg = document.getElementById("depositMsg");
       const userInput = document.getElementById("userId").value.trim();
       const amount = Number(document.getElementById("amount").value);
-
-      if (!userInput || !amount) {
-        showMsg(depositMsg, "أدخل البريد الإلكتروني (أو UUID) والمبلغ.");
-        return;
-      }
-
+      if (!userInput || !amount) { showMsg(depositMsg, "أدخل البريد الإلكتروني (أو UUID) والمبلغ."); return; }
       try {
         showMsg(depositMsg, "جاري إضافة الرصيد...");
-        const result = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", {
-          method: "POST",
-          body: JSON.stringify({ p_user_input: userInput, p_amount: amount })
-        });
+        const result = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", { method: "POST", body: JSON.stringify({ p_user_input: userInput, p_amount: amount }) });
         showMsg(depositMsg, "تمت الإضافة بنجاح. الرصيد الجديد: " + JSON.stringify(result));
       } catch (err) {
         showMsg(depositMsg, "تعذر إضافة الرصيد: " + err.message);
@@ -1182,13 +1149,11 @@
 
     async function loadProfilesMap(userIds) {
       const uniqueIds = [...new Set(userIds.filter(Boolean))];
-      if (uniqueIds.length === 0) return {};
+      if (!uniqueIds.length) return {};
       const quoted = uniqueIds.map((id) => `"${id}"`).join(",");
       const rows = await sbFetch(`/rest/v1/profiles?id=in.(${encodeURIComponent(quoted)})&select=id,email,identifier`);
       const map = {};
-      if (Array.isArray(rows)) {
-        rows.forEach((p) => { map[p.id] = p.email || p.identifier || ""; });
-      }
+      if (Array.isArray(rows)) rows.forEach((p) => { map[p.id] = p.email || p.identifier || ""; });
       return map;
     }
 
@@ -1200,16 +1165,11 @@
         const rows = await sbFetch("/rest/v1/orders?type=eq.withdraw&status=eq.pending&order=created_at.desc");
         const arr = Array.isArray(rows) ? rows : [];
         countEl.textContent = formatNum(arr.length);
-        if (arr.length === 0) {
-          list.innerHTML = '<div class="msg">لا توجد طلبات سحب معلّقة.</div>';
-          return;
-        }
+        if (!arr.length) { list.innerHTML = '<div class="msg">لا توجد طلبات سحب معلّقة.</div>'; return; }
         const emailMap = await loadProfilesMap(arr.map((r) => r.user_id)).catch(() => ({}));
         list.innerHTML = "";
         arr.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
-          const ribVal = getRib(r);
-          const txRefVal = getTxRef(r);
           const grossAmt = Number(r.amount || 0);
           const netAmt = getWithdrawNetAmount(r);
           const div = document.createElement("div");
@@ -1219,13 +1179,12 @@
             <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
             <div><strong>المبلغ:</strong> ${escapeHtml(netAmt)}</div>
             <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
-            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
-            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(getRib(r) || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(getTxRef(r) || "غير مسجّل في الطلب")}</span></div>
             <div class="row-actions">
               <button class="approve" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${grossAmt}, 'completed')">قبول وخصم الرصيد</button>
               <button class="reject" type="button" onclick="decideWithdraw('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${grossAmt}, 'rejected')">رفض</button>
-            </div>
-          `;
+            </div>`;
           list.appendChild(div);
         });
       } catch (err) {
@@ -1238,34 +1197,19 @@
       try {
         showMsg(msgEl, "جاري تحديث طلب السحب...");
         if (status === "rejected") {
-          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
-            method: "PATCH",
-            headers: { "Prefer": "return=representation" },
-            body: JSON.stringify({ status: "rejected" })
-          });
+          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "rejected" }) });
           showMsg(msgEl, "تم رفض طلب السحب " + orderId);
           await loadWithdrawals();
           return;
         }
-        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
-          method: "PATCH",
-          headers: { "Prefer": "return=representation" },
-          body: JSON.stringify({ status: "completed" })
-        });
-        if (!Array.isArray(updated) || updated.length === 0) {
-          showMsg(msgEl, "تمت معالجة طلب السحب مسبقاً أو لم يعد معلّقاً.");
-          await Promise.all([loadWithdrawals(), loadApprovedOrders(), loadTeamsAnalytics()]);
-          return;
-        }
+        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "completed" }) });
+        if (!Array.isArray(updated) || !updated.length) { showMsg(msgEl, "تمت معالجة طلب السحب مسبقاً."); await Promise.all([loadWithdrawals(), loadApprovedOrders(), loadTeamsAnalytics()]); return; }
         const targetUser = (email && email !== "غير متوفر") ? email : userId;
         try {
-          const rpcResult = await sbFetch("/rest/v1/rpc/admin_deduct_balance_smart", {
-            method: "POST",
-            body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
-          });
+          const rpcResult = await sbFetch("/rest/v1/rpc/admin_deduct_balance_smart", { method: "POST", body: JSON.stringify({ p_user_input: targetUser, p_amount: amount }) });
           showMsg(msgEl, "تم قبول السحب وخصم الرصيد بنجاح: " + JSON.stringify(rpcResult));
         } catch (rpcErr) {
-          showMsg(msgEl, "تم قبول السحب وتحديث حالته إلى completed، لكن تعذر خصم الرصيد تلقائياً (" + rpcErr.message + "). راجع رصيد المستخدم في profiles يدوياً.");
+          showMsg(msgEl, "تم قبول السحب، لكن تعذر خصم الرصيد تلقائياً (" + rpcErr.message + ").");
         }
         await Promise.all([loadWithdrawals(), loadApprovedOrders(), loadTeamsAnalytics()]);
       } catch (err) {
@@ -1281,24 +1225,14 @@
         const rows = await sbFetch("/rest/v1/orders?type=eq.deposit&status=eq.pending&order=created_at.desc");
         const arr = Array.isArray(rows) ? rows : [];
         countEl.textContent = formatNum(arr.length);
-        if (arr.length === 0) {
-          list.innerHTML = '<div class="msg">لا توجد طلبات إيداع معلّقة.</div>';
-          return;
-        }
+        if (!arr.length) { list.innerHTML = '<div class="msg">لا توجد طلبات إيداع معلّقة.</div>'; return; }
         const emailMap = await loadProfilesMap(arr.map((r) => r.user_id)).catch(() => ({}));
         list.innerHTML = "";
         arr.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
-          const ribVal = getRib(r);
-          const txRefVal = getTxRef(r);
           const receiptVal = getReceipt(r);
           const isUrl = /^https?:\/\//i.test(receiptVal);
-          const receiptHtml = receiptVal
-            ? (isUrl
-                ? `<div><strong>الوصل:</strong> <a class="receipt-link" href="${escapeHtml(receiptVal)}" target="_blank" rel="noopener">فتح صورة الوصل</a></div>`
-                : `<div><strong>اسم الوصل:</strong> ${escapeHtml(receiptVal)}</div>`)
-            : "";
-
+          const receiptHtml = receiptVal ? (isUrl ? `<div><strong>الوصل:</strong> <a class="receipt-link" href="${escapeHtml(receiptVal)}" target="_blank" rel="noopener">فتح صورة الوصل</a></div>` : `<div><strong>اسم الوصل:</strong> ${escapeHtml(receiptVal)}</div>`) : "";
           const div = document.createElement("div");
           div.className = "row";
           div.innerHTML = `
@@ -1306,14 +1240,13 @@
             <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
             <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
             <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
-            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
-            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(getRib(r) || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(getTxRef(r) || "غير مسجّل في الطلب")}</span></div>
             ${receiptHtml}
             <div class="row-actions">
               <button class="approve" type="button" onclick="decideDeposit('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'completed')">قبول وإضافة الرصيد</button>
               <button class="reject" type="button" onclick="decideDeposit('${escapeHtml(r.id)}', '${escapeHtml(email)}', '${escapeHtml(r.user_id ?? "")}', ${Number(r.amount || 0)}, 'rejected')">رفض</button>
-            </div>
-          `;
+            </div>`;
           list.appendChild(div);
         });
       } catch (err) {
@@ -1326,30 +1259,15 @@
       try {
         showMsg(msgEl, "جاري تحديث طلب الإيداع...");
         if (status === "rejected") {
-          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
-            method: "PATCH",
-            headers: { "Prefer": "return=representation" },
-            body: JSON.stringify({ status: "rejected" })
-          });
+          await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "rejected" }) });
           showMsg(msgEl, "تم رفض طلب الإيداع " + orderId);
           await loadDeposits();
           return;
         }
-        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", {
-          method: "PATCH",
-          headers: { "Prefer": "return=representation" },
-          body: JSON.stringify({ status: "completed" })
-        });
-        if (!Array.isArray(updated) || updated.length === 0) {
-          showMsg(msgEl, "تمت معالجة هذا الطلب مسبقاً أو لم يعد معلّقاً.");
-          await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]);
-          return;
-        }
+        const updated = await sbFetch("/rest/v1/orders?id=eq." + encodeURIComponent(orderId) + "&status=eq.pending", { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: "completed" }) });
+        if (!Array.isArray(updated) || !updated.length) { showMsg(msgEl, "تمت معالجة هذا الطلب مسبقاً."); await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]); return; }
         const targetUser = (email && email !== "غير متوفر") ? email : userId;
-        const rpcResult = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", {
-          method: "POST",
-          body: JSON.stringify({ p_user_input: targetUser, p_amount: amount })
-        });
+        const rpcResult = await sbFetch("/rest/v1/rpc/admin_add_balance_smart", { method: "POST", body: JSON.stringify({ p_user_input: targetUser, p_amount: amount }) });
         showMsg(msgEl, "تم قبول الإيداع وإضافة الرصيد بنجاح: " + JSON.stringify(rpcResult));
         await Promise.all([loadDeposits(), loadApprovedOrders(), loadTeamsAnalytics()]);
       } catch (err) {
@@ -1365,30 +1283,22 @@
         const rows = await sbFetch("/rest/v1/orders?status=eq.completed&order=created_at.desc&limit=500");
         const arr = Array.isArray(rows) ? rows : [];
         totalCountEl.textContent = formatNum(arr.length);
-
         let depSum = 0, depCount = 0, witSum = 0, witCount = 0;
         arr.forEach((r) => {
           const amt = Number(r.amount || 0);
           if (r.type === "deposit") { depSum += amt; depCount += 1; }
           else if (r.type === "withdraw") { witSum += amt; witCount += 1; }
         });
-
         document.getElementById("totalDepositsSum").textContent = formatNum(depSum);
         document.getElementById("totalDepositsCount").textContent = depCount + " طلب";
         document.getElementById("totalWithdrawalsSum").textContent = formatNum(witSum);
         document.getElementById("totalWithdrawalsCount").textContent = witCount + " طلب";
         document.getElementById("netApprovedSum").textContent = formatNum(depSum - witSum);
-
-        if (arr.length === 0) {
-          list.innerHTML = '<div class="msg">لا توجد طلبات مقبولة حتى الآن.</div>';
-          return;
-        }
+        if (!arr.length) { list.innerHTML = '<div class="msg">لا توجد طلبات مقبولة حتى الآن.</div>'; return; }
         const emailMap = await loadProfilesMap(arr.map((r) => r.user_id)).catch(() => ({}));
         list.innerHTML = "";
         arr.forEach((r) => {
           const email = emailMap[r.user_id] || "غير متوفر";
-          const ribVal = getRib(r);
-          const txRefVal = getTxRef(r);
           const typeLabel = r.type === "deposit" ? "إيداع" : (r.type === "withdraw" ? "سحب" : (r.type || "غير محدد"));
           const dateText = r.created_at ? new Date(r.created_at).toLocaleString("ar-DZ") : "";
           const div = document.createElement("div");
@@ -1399,10 +1309,9 @@
             <div><strong>المستخدم (UUID):</strong> ${escapeHtml(r.user_id ?? "")}</div>
             <div><strong>المبلغ:</strong> ${escapeHtml(r.amount ?? "")}</div>
             <div><strong>المرجع:</strong> ${escapeHtml(r.id ?? "")}</div>
-            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(ribVal || "غير مسجّل في الطلب")}</span></div>
-            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(txRefVal || "غير مسجّل في الطلب")}</span></div>
-            ${dateText ? `<div><strong>التاريخ:</strong> ${escapeHtml(dateText)}</div>` : ""}
-          `;
+            <div><strong>الحساب البنكي / RIB:</strong> <span class="highlight-rib">${escapeHtml(getRib(r) || "غير مسجّل في الطلب")}</span></div>
+            <div><strong>رقم العملية:</strong> <span class="highlight-tx">${escapeHtml(getTxRef(r) || "غير مسجّل في الطلب")}</span></div>
+            ${dateText ? `<div><strong>التاريخ:</strong> ${escapeHtml(dateText)}</div>` : ""}`;
           list.appendChild(div);
         });
       } catch (err) {
