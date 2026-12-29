@@ -1198,6 +1198,7 @@
           dbSyncInFlight = true;
           try {
             await syncProfileBalance(auth);
+            await claimSavedReferralIfNeeded(auth);
             const pkgUrl =
               `${SUPABASE_URL}/rest/v1/active_packages` +
               `?select=*&user_id=eq.${encodeURIComponent(auth.userId)}&status=eq.active&order=created_at.desc&limit=1`;
