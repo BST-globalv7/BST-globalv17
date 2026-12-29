@@ -1291,64 +1291,52 @@
           try {
             await claimSavedReferralIfNeeded(auth);
 
-            const BLOCKED_CODES = new Set(["GLOBAL", "BSTGLOBAL", "COPY", "INVITE", "SHARE", "LINK", "TEAM"]);
-            let domCode = "";
-
+            // 1) التقاط الرمز الرقمي الظاهر في بطاقة "رمز الدعوة الخاص بي" فقط
+            let topCode = "";
             const codeLabel = Array.from(document.querySelectorAll("div, span, p, strong")).find((el) =>
               !el.closest("#bst-team-levels-box, #bst-invite-fallback") &&
               (el.textContent || "").includes("رمز الدعوة الخاص بي")
             );
             if (codeLabel && codeLabel.parentElement) {
-              const candidates = (codeLabel.parentElement.innerText || "").match(/\b[A-Z0-9]{5,12}\b/gi) || [];
-              domCode =
-                candidates
-                  .map((c) => c.trim().toUpperCase())
-                  .find((c) => !BLOCKED_CODES.has(c) && /\d/.test(c)) || "";
+              const m = (codeLabel.parentElement.innerText || "").match(/\b\d{5,10}\b/);
+              if (m) topCode = m[0].trim();
             }
-            if (!domCode) {
+            if (!topCode) {
               const codeEl = Array.from(document.querySelectorAll("div, span, strong")).find((el) => {
                 if (el.closest("#bst-team-levels-box, #bst-invite-fallback")) return false;
-                const t = (el.textContent || "").trim().toUpperCase();
-                return /^[A-Z0-9]{5,12}$/.test(t) && !BLOCKED_CODES.has(t) && /\d/.test(t);
+                return /^\d{5,10}$/.test((el.textContent || "").trim());
               });
-              domCode = codeEl ? codeEl.textContent.trim().toUpperCase() : "";
+              topCode = codeEl ? codeEl.textContent.trim() : "";
             }
 
-            let dbCode = "";
+            // 2) احتياط رقمي خاص بهذا الحساب فقط (يتجاهل أي رمز فيه حروف مثل EC697E55)
+            const userCodeKey = `bst_my_numeric_code_${auth.userId}`;
+            let cachedUserCode = "";
             try {
-              const pRes = await origFetch(
-                `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}&select=referral_code&limit=1`,
-                { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${auth.token}` } }
-              );
-              if (pRes.ok) {
-                const rows = await pRes.json();
-                const rawDb = String((rows && rows[0] && rows[0].referral_code) || "").trim().toUpperCase();
-                if (rawDb && !BLOCKED_CODES.has(rawDb)) dbCode = rawDb;
-              }
+              const rawSaved = (localStorage.getItem(userCodeKey) || "").trim();
+              if (/^\d{5,10}$/.test(rawSaved)) cachedUserCode = rawSaved;
             } catch (_) {}
 
-            const cleanDomCode = domCode && !BLOCKED_CODES.has(domCode) ? domCode : "";
-            const myCode = dbCode || cleanDomCode;
+            const myCode = topCode || cachedUserCode;
             if (!myCode) return;
 
-            if (!dbCode && cleanDomCode) {
-              try {
-                await origFetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}`, {
-                  method: "PATCH",
-                  headers: {
-                    apikey: SUPABASE_ANON_KEY,
-                    Authorization: `Bearer ${auth.token}`,
-                    "Content-Type": "application/json",
-                    Prefer: "return=minimal",
-                  },
-                  body: JSON.stringify({ referral_code: cleanDomCode }),
-                });
-              } catch (_) {}
-            }
+            try { localStorage.setItem(userCodeKey, myCode); } catch (_) {}
 
-            try { localStorage.setItem(REF_STORAGE_KEY, myCode); } catch (_) {}
+            // 3) مزامنة قاعدة البيانات بالرمز الرقمي نفسه (دون السماح للعرض بالرجوع لرمز قديم)
+            try {
+              await origFetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(auth.userId)}`, {
+                method: "PATCH",
+                headers: {
+                  apikey: SUPABASE_ANON_KEY,
+                  Authorization: `Bearer ${auth.token}`,
+                  "Content-Type": "application/json",
+                  Prefer: "return=minimal",
+                },
+                body: JSON.stringify({ referral_code: myCode }),
+              });
+            } catch (_) {}
+
             const fullUrl = buildCleanInviteUrl(myCode);
-
             document.querySelectorAll("input").forEach((inp) => {
               if (inp.closest("#bst-team-levels-box, #bst-invite-fallback")) return;
               const val = inp.value || "";
