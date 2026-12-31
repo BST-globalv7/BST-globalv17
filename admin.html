@@ -551,7 +551,7 @@
           <span class="accordion-right">
             <span class="accordion-icon">🛡️</span>
             <span class="accordion-divider"></span>
-            <span class="accordion-title">إدارة اللاعبين (خصم رصيد + حظر/تفعيل)</span>
+            <span class="accordion-title">إدارة اللاعبين (خصم رصيد + حظر/تفعيل + تحكم السحب)</span>
           </span>
           <span class="accordion-counter">
             <div class="c-label">اللاعبون</div>
@@ -565,6 +565,15 @@
           <input id="deductAmountInput" type="number" step="0.01" placeholder="100" />
           <button id="deductBalanceBtn" type="button">خصم الرصيد</button>
           <div id="deductMsg" class="msg hidden"></div>
+
+          <hr style="border:0;border-top:1px solid rgba(245,196,67,0.2);margin:14px 0;" />
+          <label for="withdrawCtrlUserInput">إيقاف / تفعيل السحب لحساب معين (Email / رقم / UUID)</label>
+          <input id="withdrawCtrlUserInput" type="text" dir="ltr" placeholder="123456789 أو p123456789@phone.bstglobal.app أو UUID" />
+          <div class="row-actions">
+            <button id="disableWithdrawCtrlBtn" class="reject" type="button">إيقاف السحب</button>
+            <button id="enableWithdrawCtrlBtn" class="approve" type="button">تفعيل السحب</button>
+          </div>
+          <div id="withdrawCtrlMsg" class="msg hidden"></div>
 
           <div class="team-toolbar">
             <input id="playerSearchInput" type="text" placeholder="بحث عن لاعب بالبريد أو UUID..." />
@@ -856,7 +865,8 @@
         wrap.innerHTML = '<div class="msg">تعذر جلب إحصاءات الباقات: ' + escapeHtml(err.message) + '</div>';
       }
     }
-          async function loadTeamsAnalytics() {
+
+    async function loadTeamsAnalytics() {
       const list = document.getElementById("teamsList");
       const summaryMsg = document.getElementById("teamsSummaryMsg");
       const ownersCountEl = document.getElementById("teamsOwnersCount");
@@ -932,6 +942,7 @@
             referralCode: String(p.referral_code || p.invite_code || "").trim().toUpperCase() || "-",
             vipTier: vipTierByUser[uid] || 0,
             isBanned: Boolean(p.is_banned || p.banned || p.status === "banned"),
+            withdrawDisabled: Boolean(p.withdraw_disabled),
             balance: Number(p.balance ?? p.wallet_balance ?? 0),
             l1Count: l1Ids.length, l2Count: l2Ids.length, l3Count: l3Ids.length,
             totalTeam, hasTeam: totalTeam > 0,
@@ -957,8 +968,7 @@
         list.innerHTML = '<div class="msg">تعذر جلب إحصاءات الفرق: ' + escapeHtml(err.message) + '</div>';
       }
     }
-
-    function renderOwnerReport(emailInput, showAlertIfMissing = true) {
+          function renderOwnerReport(emailInput, showAlertIfMissing = true) {
       const wrap = document.getElementById("ownerReportWrap");
       const target = String(emailInput || "").trim().toLowerCase();
       if (!target) { if (showAlertIfMissing) wrap.innerHTML = '<div class="msg">أدخل البريد الإلكتروني لصاحب الفريق أولاً.</div>'; return; }
@@ -1014,10 +1024,15 @@
         const div = document.createElement("div");
         div.className = "row";
         div.innerHTML = `
-          <div><span class="${u.isBanned ? "badge-ban" : "badge-ok"}">${u.isBanned ? "محظور" : "نشط"}</span> <strong>البريد:</strong> ${escapeHtml(u.email)}</div>
+          <div>
+            <span class="${u.isBanned ? "badge-ban" : "badge-ok"}">${u.isBanned ? "محظور" : "نشط"}</span>
+            <span class="${u.withdrawDisabled ? "badge-ban" : "badge-ok"}">${u.withdrawDisabled ? "السحب متوقف" : "السحب مفعّل"}</span>
+            <strong>البريد:</strong> ${escapeHtml(u.email)}
+          </div>
           <div><strong>UUID:</strong> ${escapeHtml(u.id)} | <strong>الرصيد:</strong> ${escapeHtml(formatNum(u.balance))} | <strong>VIP:</strong> ${u.vipTier ? "VIP " + u.vipTier : "بدون"}</div>
           <div class="row-actions">
             <button class="${u.isBanned ? "approve" : "reject"}" type="button" onclick="toggleBanPlayer('${escapeHtml(u.id)}', ${!u.isBanned})">${u.isBanned ? "إلغاء الحظر" : "حظر الحساب"}</button>
+            <button class="${u.withdrawDisabled ? "approve" : "reject"}" type="button" onclick="toggleWithdrawPlayer('${escapeHtml(u.id)}', ${!u.withdrawDisabled})">${u.withdrawDisabled ? "تفعيل السحب" : "إيقاف السحب"}</button>
           </div>`;
         list.appendChild(div);
       });
@@ -1038,6 +1053,60 @@
         showMsg(msgEl, "تعذر تحديث حالة الحساب (تأكد من وجود عمود is_banned في profiles): " + err.message);
       }
     };
+
+    window.toggleWithdrawPlayer = async function (userId, nextDisabled) {
+      const msgEl = document.getElementById("withdrawCtrlMsg") || document.getElementById("playersMsg");
+      try {
+        showMsg(msgEl, "جاري تحديث حالة السحب...");
+        await sbFetch("/rest/v1/profiles?id=eq." + encodeURIComponent(userId), {
+          method: "PATCH",
+          headers: { "Prefer": "return=representation" },
+          body: JSON.stringify({ withdraw_disabled: Boolean(nextDisabled) })
+        });
+        showMsg(msgEl, nextDisabled ? "تم إيقاف السحب للحساب." : "تم تفعيل السحب للحساب.");
+        await loadTeamsAnalytics();
+      } catch (err) {
+        showMsg(msgEl, "تعذر تحديث حالة السحب: " + err.message);
+      }
+    };
+
+    async function setWithdrawByInput(nextDisabled) {
+      const msgEl = document.getElementById("withdrawCtrlMsg");
+      const raw = (document.getElementById("withdrawCtrlUserInput")?.value || "").trim();
+      if (!raw) { showMsg(msgEl, "أدخل البريد أو الرقم أو UUID."); return; }
+
+      const digits = raw.replace(/\D/g, "");
+      const match = cachedProfilesData.find((p) => {
+        const id = String(p.id || "").toLowerCase();
+        const email = String(p.email || p.identifier || "").toLowerCase();
+        return (
+          id === raw.toLowerCase() ||
+          email === raw.toLowerCase() ||
+          (digits && email === `p${digits}@phone.bstglobal.app`)
+        );
+      });
+
+      if (match) {
+        await window.toggleWithdrawPlayer(match.id, nextDisabled);
+        return;
+      }
+
+      try {
+        showMsg(msgEl, "جاري التحديث عبر دالة قاعدة البيانات...");
+        const res = await sbFetch("/rest/v1/rpc/admin_set_withdraw_disabled", {
+          method: "POST",
+          body: JSON.stringify({ p_target: raw, p_disabled: Boolean(nextDisabled) })
+        });
+        const row = Array.isArray(res) ? res[0] : res;
+        showMsg(msgEl, "تم التحديث: " + JSON.stringify(row || res));
+        await loadTeamsAnalytics();
+      } catch (err) {
+        showMsg(msgEl, "تعذر التحديث: " + err.message);
+      }
+    }
+
+    document.getElementById("disableWithdrawCtrlBtn").addEventListener("click", () => setWithdrawByInput(true));
+    document.getElementById("enableWithdrawCtrlBtn").addEventListener("click", () => setWithdrawByInput(false));
 
     document.getElementById("deductBalanceBtn").addEventListener("click", async () => {
       const msgEl = document.getElementById("deductMsg");
