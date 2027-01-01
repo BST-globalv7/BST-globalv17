@@ -28,10 +28,164 @@
       [data-bst-hide-pwa="1"] {
         display: none !important;
       }
+      #bst-partners-section {
+        direction: rtl;
+        margin: 40px auto;
+        padding: 0 20px;
+        width: min(1200px, 100%);
+        box-sizing: border-box;
+        color: #1c1a16;
+        font-family: "Cairo", sans-serif;
+      }
+      #bst-partners-section h2 {
+        margin: 0 0 20px;
+        font-size: clamp(24px, 4vw, 40px);
+        line-height: 1.4;
+        font-weight: 700;
+      }
+      #bst-partners-panel {
+        padding: clamp(18px, 4vw, 48px);
+        border-radius: 48px;
+        background: #fff;
+      }
+      #bst-partners-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        direction: ltr;
+        gap: 20px;
+      }
+      .bst-partner-card {
+        min-height: 164px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        box-sizing: border-box;
+        border: 2px solid #e4e0d7;
+        border-radius: 38px;
+        background: #f7f4ec;
+        color: #85837e;
+        font-size: clamp(17px, 2vw, 24px);
+        font-weight: 700;
+        text-align: center;
+        transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+      }
+      .bst-partner-card:hover {
+        transform: translateY(-3px);
+        border-color: #d6cdb9;
+        box-shadow: 0 10px 24px rgb(28 26 22 / 8%);
+      }
+      .bst-partner-card svg {
+        width: 58px;
+        height: 58px;
+        flex: 0 0 auto;
+      }
+      @media (max-width: 640px) {
+        #bst-partners-section {
+          margin: 28px auto;
+          padding: 0 14px;
+        }
+        #bst-partners-panel {
+          padding: 16px;
+          border-radius: 32px;
+        }
+        #bst-partners-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+        .bst-partner-card {
+          min-height: 136px;
+          border-radius: 28px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bst-partner-card {
+          transition: none;
+        }
+      }
     </style>
   </head>
   <body class="bg-[#08080A] text-[#F5F1E6] antialiased">
     <div id="root"></div>
+    <section id="bst-partners-section" aria-labelledby="bst-partners-title">
+      <h2 id="bst-partners-title">المؤسسات الشريكة</h2>
+      <div id="bst-partners-panel">
+        <div id="bst-partners-grid">
+          <div class="bst-partner-card" aria-label="Binance">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#f0b90b"><path d="m32 3 12 12-6 6-6-6-6 6-6-6zM15 20l6 6-6 6-6-6zm34 0 6 6-6 6-6-6zM32 25l7 7-7 7-7-7zm-17 9 6 6-6 6-6-6zm34 0 6 6-6 6-6-6zM32 43l6 6-6 6-6-6z"/></g></svg>
+            <span>Binance</span>
+          </div>
+          <div class="bst-partner-card" aria-label="Kraken">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#5841d8"/><path d="M17 40v-7c0-9 6-15 15-15s15 6 15 15v7h-7v-8c0-5-3-8-8-8s-8 3-8 8v8z" fill="#fff"/><circle cx="24" cy="42" r="3" fill="#fff"/><circle cx="40" cy="42" r="3" fill="#fff"/></svg>
+            <span>Kraken</span>
+          </div>
+          <div class="bst-partner-card" aria-label="KuCoin">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 12v40M12 32l28-20 12 10-16 10 16 10-12 10-28-20" fill="none" stroke="#27ad91" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/><circle cx="41" cy="32" r="4" fill="#27ad91"/></svg>
+            <span>KuCoin</span>
+          </div>
+          <div class="bst-partner-card" aria-label="Coinbase">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3a29 29 0 1 0 28 36H47a16 16 0 1 1 0-14h13A29 29 0 0 0 32 3z" fill="#1652f0"/></svg>
+            <span>Coinbase</span>
+          </div>
+          <div class="bst-partner-card" aria-label="OKX">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#111"><path d="M8 8h17v17H8zm31 0h17v17H39zM8 39h17v17H8zm31 0h17v17H39z"/></g><path d="M25 25h14v14H25z" fill="#111"/></svg>
+            <span>OKX</span>
+          </div>
+          <div class="bst-partner-card" aria-label="Bitstamp">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="18" fill="#075344"/><path d="M20 17h17c8 0 12 4 12 10 0 4-2 7-6 8 5 1 8 4 8 9 0 7-5 11-14 11H20V17zm10 8v7h6c2 0 3-1 3-4 0-2-1-3-3-3h-6zm0 14v8h7c2 0 4-1 4-4s-2-4-4-4h-7z" fill="#fff"/></svg>
+            <span>Bitstamp</span>
+          </div>
+          <div class="bst-partner-card" aria-label="Bitfinex">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="18" fill="#153d55"/><path d="M12 39c15-1 28-13 40-23-1 18-12 34-28 34-8 0-13-4-12-11z" fill="#20c89a"/><path d="M13 44c13-2 23-10 34-20-8 13-18 20-31 23z" fill="#149d7b"/></svg>
+            <span>Bitfinex</span>
+          </div>
+          <div class="bst-partner-card" aria-label="Bybit">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="18" fill="#fff"/><path d="M12 23h7v19h-7zm10 0h7l5 8 5-8h7L37 35l9 12h-8l-5-8-5 8h-8l9-12z" fill="#111"/><path d="M47 23h6v19h-6z" fill="#f5a623"/></svg>
+            <span>Bybit</span>
+          </div>
+          <div class="bst-partner-card" aria-label="Gate.io">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5a27 27 0 1 0 27 27H46a14 14 0 1 1-5-11l9-9A27 27 0 0 0 32 5z" fill="#2352d8"/><rect x="34" y="19" width="14" height="14" rx="2" fill="#21c9a5"/></svg>
+            <span>Gate.io</span>
+          </div>
+          <div class="bst-partner-card" aria-label="Bitget">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="18" fill="#14d5e8"/><path d="M38 10 17 31l13 1-8 22 25-23-14-1z" fill="#101315"/><path d="m39 12-8 18 12 1-17 17 9-21-12-1z" fill="#101315"/></svg>
+            <span>Bitget</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <script>
+      (() => {
+        const section = document.getElementById("bst-partners-section");
+        const root = document.getElementById("root");
+        if (!section || !root) return;
+
+        const placeBeforeFooter = () => {
+          const footer = root.querySelector("footer, [role='contentinfo']");
+          let footerAnchor = footer;
+          if (!footerAnchor) {
+            const textNodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            while (textNodes.nextNode()) {
+              if (textNodes.currentNode.textContent.includes("جميع الحقوق محفوظة")) {
+                footerAnchor = textNodes.currentNode.parentElement;
+                break;
+              }
+            }
+          }
+          if (!footerAnchor) {
+            return;
+          }
+
+          if (section.parentElement !== footerAnchor.parentElement || section.nextElementSibling !== footerAnchor) {
+            footerAnchor.before(section);
+          }
+        };
+
+        new MutationObserver(placeBeforeFooter).observe(root, { childList: true, subtree: true });
+        placeBeforeFooter();
+      })();
+    </script>
     <script>
       (function () {
         const SUPABASE_URL = "https://frefnqyiiasbmappypxm.supabase.co";
