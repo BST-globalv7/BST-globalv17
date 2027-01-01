@@ -3403,3 +3403,270 @@
     transform: rotate(360deg);
   }
 }
+
+/* BST luxury light theme */
+:root {
+  color-scheme: light;
+  --bst-ivory: #fbf8ef;
+  --bst-cream: #f4eedf;
+  --bst-paper: #fffdf8;
+  --bst-ink: #302a20;
+  --bst-muted: #756d5e;
+  --bst-gold: #b48a2c;
+  --bst-gold-light: #e5cb7d;
+  --bst-gold-line: #dfd0aa;
+}
+
+html,
+body {
+  color: var(--bst-ink) !important;
+  background-color: var(--bst-ivory) !important;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse at 12% 0%, rgb(229 203 125 / 20%), transparent 36%),
+    radial-gradient(ellipse at 92% 30%, rgb(180 138 44 / 9%), transparent 32%),
+    linear-gradient(180deg, #fffdf8 0%, #f7f2e7 54%, #fbf8ef 100%) !important;
+}
+
+#root {
+  min-height: 100svh;
+  color: var(--bst-ink);
+}
+
+.bst-ambient-bg {
+  background:
+    radial-gradient(ellipse at 50% -12%, rgb(229 203 125 / 24%), transparent 48%),
+    linear-gradient(180deg, rgb(255 253 248 / 96%), rgb(247 242 231 / 96%) 58%, #fbf8ef) !important;
+}
+
+.bst-balance-card {
+  background:
+    radial-gradient(ellipse at 12% 10%, rgb(229 203 125 / 20%), transparent 45%),
+    linear-gradient(145deg, #fffefa, #f7f1e3 72%, #fffdf8) !important;
+}
+
+:where(
+  [class*="bg-[#08080A]"],
+  [class*="bg-[#08080a]"],
+  [class*="bg-[#101013]"],
+  [class*="bg-[#141418]"],
+  [class*="bg-[#0B0B0E]"],
+  [class*="bg-[#0B0B0F]"],
+  [class*="bg-[#09090B]"],
+  [class*="bg-[#0A0A0D]"],
+  [class*="bg-[#0C0C0F]"],
+  [class*="bg-[#0C0C10]"],
+  [class*="bg-[#0E0D0B]"],
+  [class*="bg-[#111114]"],
+  [class*="bg-[#16140D]"],
+  [class*="bg-[#18181D]"],
+  [class*="bg-[#18150D]"],
+  [class*="bg-[#1A160D]"],
+  [class*="bg-[#1B170E]"],
+  [class*="bg-[#1D190E]"],
+  [class*="bg-[#1E1A0D]"],
+  [class*="bg-[#221D12]"]
+) {
+  color: var(--bst-ink) !important;
+  background-color: var(--bst-paper) !important;
+  border-color: var(--bst-gold-line) !important;
+}
+
+:where([class*="from-[#1C170C]"], [class*="from-[#1A160D]"]) {
+  background-image: linear-gradient(135deg, #fffefa 0%, #f5ecd6 56%, #fffdf8 100%) !important;
+}
+
+:where([class*="from-[#08080A]"]) {
+  background-image: linear-gradient(180deg, rgb(255 253 248 / 24%), rgb(255 253 248 / 62%)) !important;
+}
+
+:where([class*="from-[#231E12]"]) {
+  color: #694c12 !important;
+  background-image: linear-gradient(180deg, #fff3ce 0%, #f1dfad 100%) !important;
+  box-shadow: inset 0 0 0 1px rgb(180 138 44 / 24%);
+}
+
+:where([class*="bg-[#2A1414]"], [class*="bg-[#1B1212]"]) {
+  color: #8a3434 !important;
+  background-color: #fff1ee !important;
+  border-color: #e8b8ad !important;
+}
+
+:where(
+  [class*="text-[#F5F1E6]"],
+  [class*="text-[#EAE4D5]"],
+  [class*="text-[#D6D0C2]"],
+  [class*="text-[#C8C2B4]"]
+) {
+  color: var(--bst-ink) !important;
+}
+
+:where(
+  [class*="text-[#9F9A8E]"],
+  [class*="text-[#A8A397]"],
+  [class*="text-[#7C776C]"],
+  [class*="text-[#6B665C]"]
+) {
+  color: var(--bst-muted) !important;
+}
+
+:where(
+  [class*="text-[#F0D788]"],
+  [class*="text-[#E6C96D]"],
+  [class*="text-[#F6E4A4]"]
+) {
+  color: #805e19 !important;
+}
+
+:where([class*="text-[#34D399]"]) {
+  color: #18734a !important;
+}
+
+:where([class*="text-[#FCA5A5]"]) {
+  color: #9d3e35 !important;
+}
+
+:where(
+  [class*="ring-white/"],
+  [class*="border-white/"]
+) {
+  --tw-ring-color: rgb(180 138 44 / 22%) !important;
+  border-color: rgb(180 138 44 / 22%) !important;
+}
+
+:where(
+  [class*="ring-[#D4AF37]"],
+  [class*="border-[#D4AF37]"]
+) {
+  --tw-ring-color: rgb(180 138 44 / 38%) !important;
+}
+
+.bst-gold-btn {
+  color: #30220a !important;
+  background:
+    linear-gradient(110deg, transparent 0%, rgb(255 255 255 / 48%) 28%, transparent 48%),
+    linear-gradient(135deg, #f8e7a9 0%, #dfbd58 36%, #c49a35 68%, #efd982 100%) !important;
+  border: 1px solid #bd9639 !important;
+  box-shadow: 0 8px 22px -12px rgb(126 91 21 / 65%), inset 0 1px 0 rgb(255 255 255 / 72%) !important;
+}
+
+.bst-gold-btn:hover:not(:disabled) {
+  filter: brightness(1.04) saturate(1.04);
+  box-shadow: 0 11px 26px -12px rgb(126 91 21 / 72%), inset 0 1px 0 rgb(255 255 255 / 78%) !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  color: var(--bst-ink) !important;
+  background-color: #fffdf8 !important;
+  border: 1px solid var(--bst-gold-line) !important;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 2px rgb(66 48 13 / 4%);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #898170 !important;
+  opacity: 1;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #b48a2c !important;
+  outline: 2px solid rgb(180 138 44 / 22%) !important;
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #a77d22;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline-color: #a77d22;
+}
+
+#bst-stats-card,
+#bst-team-card {
+  color: var(--bst-ink) !important;
+  background: linear-gradient(145deg, #fffefa, #f4eedf) !important;
+  border-color: var(--bst-gold-line) !important;
+  box-shadow: 0 12px 32px -20px rgb(66 48 13 / 38%);
+}
+
+#bst-stats-card [style*="background:#1c1a16"],
+#bst-stats-card > div:first-child,
+#bst-team-card [style*="background:#1c1a16"],
+#bst-team-card [style*="background:#14120c"] {
+  color: var(--bst-ink) !important;
+  background: #fffdf8 !important;
+  border-color: var(--bst-gold-line) !important;
+}
+
+#bst-stats-card [style*="color:#b8b09c"],
+#bst-stats-card [style*="color:#d6d0c2"],
+#bst-team-card [style*="color:#b8b09c"],
+#bst-team-card [style*="color:#d6c79c"] {
+  color: var(--bst-muted) !important;
+}
+
+#bst-stats-card [style*="color:#e6c45d"],
+#bst-team-card [style*="color:#f7c948"] {
+  color: #805e19 !important;
+}
+
+#bst-team-card [style*="background:#153022"] {
+  color: #176044 !important;
+  background: #e9f6ee !important;
+  border-color: #acd6ba !important;
+}
+
+#bst-team-card button,
+#bst-bank-info-modal button {
+  color: #30220a !important;
+  background: linear-gradient(135deg, #f8e7a9, #c49a35 68%, #efd982) !important;
+  border-color: #bd9639 !important;
+}
+
+#bst-bank-info-modal {
+  background: rgb(48 42 32 / 34%) !important;
+  backdrop-filter: blur(5px);
+}
+
+#bst-bank-info-modal > div {
+  color: var(--bst-ink) !important;
+  background: linear-gradient(145deg, #fffefa, #f4eedf) !important;
+  border-color: var(--bst-gold-line) !important;
+  box-shadow: 0 20px 50px rgb(66 48 13 / 22%) !important;
+}
+
+#bst-bank-info-modal > div > div[style*="background:#"],
+#bst-bank-info-modal > div > div[style*="background:#"] *,
+#bst-bank-info-modal > div [style*="color:#f7c948"],
+#bst-bank-info-modal > div [style*="color:#d6c79c"],
+#bst-bank-info-modal > div [style*="color:#e7dfc8"] {
+  color: var(--bst-ink) !important;
+  background-color: #fffdf8 !important;
+  border-color: var(--bst-gold-line) !important;
+}
+
+@media (max-width: 639px) {
+  body {
+    background-attachment: scroll;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
